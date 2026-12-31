@@ -13,6 +13,7 @@ public sealed class SnowfallPlayerController : MonoBehaviour
     private float verticalSpeed;
     private bool canMove;
     private bool jumpRequested;
+    private bool sprinting;
 
     private void Awake()
     {
@@ -25,6 +26,11 @@ public sealed class SnowfallPlayerController : MonoBehaviour
     {
         canMove = value;
         if (!value) verticalSpeed = 0f;
+    }
+
+    public void SetSprinting(bool value)
+    {
+        sprinting = value;
     }
 
     public void Jump()
@@ -62,7 +68,8 @@ public sealed class SnowfallPlayerController : MonoBehaviour
 
         jumpRequested = false;
         verticalSpeed += Physics.gravity.y * Time.deltaTime;
-        character.Move((direction * moveSpeed + Vector3.up * verticalSpeed) * Time.deltaTime);
+        float currentSpeed = sprinting ? moveSpeed * 1.55f : moveSpeed;
+        character.Move((direction * currentSpeed + Vector3.up * verticalSpeed) * Time.deltaTime);
 
         if (playerAnimation != null) playerAnimation.SetMovementAmount(input.magnitude);
 
