@@ -7,12 +7,29 @@ var player: CharacterBody3D
 var camera: Camera3D
 var pitch := 0.0
 var status_label: Label
+var mobile_move := Vector2.ZERO
+var look_touch_id := -1
+var last_look_position := Vector2.ZERO
 
 func _ready() -> void:
 	_build_room()
 	_build_player()
 	_build_ui()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed and event.position.x > get_viewport().get_visible_rect().size.x * 0.42:
+			look_touch_id = event.index
+			last_look_position = event.position
+		elif not event.pressed and event.index == look_touch_id:
+			look_touch_id = -1
+	elif event is InputEventScreenDrag and event.index == look_touch_id:
+		var delta := event.position - last_look_position
+		last_look_position = event.position
+		player.rotate_y(-delta.x * MOUSE_SENSITIVITY * 1.7)
+		pitch = clampf(pitch - delta.y * MOUSE_SENSITIVITY * 1.7, -1.25, 1.25)
+		camera.rotation.x = pitch
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
@@ -30,7 +47,8 @@ func _physics_process(delta: float) -> void:
 	var input_dir := Vector2(
 		Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
 		Input.get_action_strength("move_back") - Input.get_action_strength("move_forward")
-	)
+	) + mobile_move
+	input_dir = input_dir.limit_length(1.0)
 	var direction := (player.transform.basis * Vector3(input_dir.x, 0.0, input_dir.y)).normalized()
 	player.velocity.x = direction.x * WALK_SPEED
 	player.velocity.z = direction.z * WALK_SPEED
@@ -127,3 +145,32 @@ func _build_ui() -> void:
 	status_label.add_theme_color_override("font_color", Color(0.9, 0.25, 0.2))
 	status_label.add_theme_font_size_override("font_size", 22)
 	layer.add_child(status_label)
+	_add_mobile_button(layer, "↑", Vector2(112, -158), "move_forward")
+	_add_mobile_button(layer, "↓", Vector2(112, -48), "move_back")
+	_add_mobile_button(layer, "←", Vector2(54, -103), "move_left")
+	_add_mobile_button(layer, "→", Vector2(170, -103), "move_right")
+	var hint := Label.new()
+	hint.text = "ТЕЛЕФОН: кнопки слева — ходьба, проводи пальцем справа — обзор"
+	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	hint.position.y = -34
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_color_override("font_color", Color(0.65, 0.68, 0.74))
+	layer.add_child(hint)
+
+func _add_mobile_button(layer: CanvasLayer, caption: String, offset: Vector2, action: String) -> void:
+	var button := Button.new()
+	button.text = caption
+	button.size = Vector2(54, 54)
+	button.position = Vector2(28, get_viewport().get_visible_rect().size.y - 220) + offset
+	button.add_theme_font_size_override("font_size", 25)
+	button.modulate = Color(1, 1, 1, 0.72)
+	button.button_down.connect(_set_mobile_action.bind(action, true))
+	button.button_up.connect(_set_mobile_action.bind(action, false))
+	layer.add_child(button)
+
+func _set_mobile_action(action: String, pressed: bool) -> void:
+	match action:
+		"move_forward": mobile_move.y = -1.0 if pressed else 0.0
+		"move_back": mobile_move.y = 1.0 if pressed else 0.0
+		"move_left": mobile_move.x = -1.0 if pressed else 0.0
+		"move_right": mobile_move.x = 1.0 if pressed else 0.0
