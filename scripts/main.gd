@@ -558,6 +558,11 @@ func _spawn_snowball() -> void:
 
 func _read_movement() -> void:
 	var keyboard := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+	var horizontal := int(Input.is_key_pressed(KEY_D)) - int(Input.is_key_pressed(KEY_A))
+	var vertical := int(Input.is_key_pressed(KEY_S)) - int(Input.is_key_pressed(KEY_W))
+	var wasd := Vector2(horizontal, vertical).limit_length(1.0)
+	if wasd.length() > 0.08:
+		keyboard = wasd
 	move_direction = touch_vector if touch_vector.length() > 0.08 else keyboard
 
 
@@ -588,7 +593,7 @@ func _move_player(delta: float) -> void:
 func _update_camera(delta: float) -> void:
 	if camera_mode == 1:
 		var eye := player.position + Vector3(0, 1.72, 0)
-		var forward := Vector3(sin(camera_yaw), camera_pitch, cos(camera_yaw)).normalized()
+		var forward := Vector3(-sin(camera_yaw), camera_pitch, -cos(camera_yaw)).normalized()
 		cam.position = cam.position.lerp(eye, minf(delta * 12.0, 1.0))
 		cam.look_at(eye + forward * 12.0)
 		player_visual.visible = false
