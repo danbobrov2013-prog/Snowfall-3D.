@@ -1,4 +1,4 @@
-; Snowfall 3D — Godot 4 starter project
+; Snowfall 3D — Godot 4 project
 config_version=5
 
 [application]
@@ -15,5 +15,4 @@ window/stretch/mode="canvas_items"
 [rendering]
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
-textures/default_filters/use_nearest_mipmap_filter=false
 environment/defaults/default_clear_color=Color(0.55, 0.72, 0.86, 1)
