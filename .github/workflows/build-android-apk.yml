@@ -54,6 +54,11 @@ jobs:
             echo "::error::Add them in Settings > Secrets and variables > Actions. Do not commit these values to source files."
             exit 1
           fi
+          if [[ ! "$UNITY_EMAIL" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]]; then
+            echo "::error::UNITY_EMAIL must be the email address of the Unity account."
+            exit 1
+          fi
+          echo "::notice::The secrets are present. This check cannot verify the Unity password or license validity; Unity will authenticate them during the build."
 
       - name: Build Android APK with Unity
         uses: game-ci/unity-builder@v4

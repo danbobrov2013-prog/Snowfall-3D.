@@ -8,6 +8,11 @@ public sealed class SnowfallBootstrap : MonoBehaviour
     private const int CrystalsRequired = 5;
     private int crystalsFound;
     private Light cabinLight;
+    private Transform cabinDoorPivot;
+    private ParticleSystem chimneySmoke;
+    private SnowfallCabinInteraction cabinInteraction;
+    private Button cabinActionButton;
+    private Text cabinActionButtonText;
     private SnowfallPlayerController player;
     private SnowfallMobileControls mobileControls;
     private SnowfallCameraFollow cameraFollow;
@@ -256,11 +261,81 @@ public sealed class SnowfallBootstrap : MonoBehaviour
             new Vector3(0.9f, 0.9f, 0.08f), windowMaterial);
         CreateVisual(PrimitiveType.Cube, "Warm Window", position + new Vector3(1.2f, 1.8f, -2.04f),
             new Vector3(0.9f, 0.9f, 0.08f), windowMaterial);
+        GameObject doorPivotObject = new GameObject("Cabin Door Hinge");
+        doorPivotObject.transform.SetParent(cabin.transform, false);
+        doorPivotObject.transform.localPosition = new Vector3(-0.425f, 0f, -2.04f);
+        cabinDoorPivot = doorPivotObject.transform;
+
         GameObject door = GameObject.CreatePrimitive(PrimitiveType.Cube);
         door.name = "Cabin Door";
-        door.transform.position = position + new Vector3(0f, 0.95f, -2.04f);
+        door.transform.SetParent(cabinDoorPivot, false);
+        door.transform.localPosition = new Vector3(0.425f, 0.95f, 0f);
         door.transform.localScale = new Vector3(0.85f, 1.9f, 0.12f);
         door.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.14f, 0.09f, 0.07f), 0.1f);
+
+        Material handleMaterial = MakeMaterial(new Color(0.92f, 0.67f, 0.28f), 0.72f);
+        GameObject doorHandle = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        doorHandle.name = "Brass Door Handle";
+        doorHandle.transform.SetParent(door.transform, false);
+        doorHandle.transform.localPosition = new Vector3(0.29f, 0f, -0.085f);
+        doorHandle.transform.localScale = new Vector3(0.11f, 0.11f, 0.07f);
+        doorHandle.GetComponent<Renderer>().sharedMaterial = handleMaterial;
+        Destroy(doorHandle.GetComponent<Collider>());
+
+        GameObject chimney = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        chimney.name = "Stone Chimney";
+        chimney.transform.SetParent(cabin.transform, false);
+        chimney.transform.localPosition = new Vector3(1.38f, 3.55f, 1.25f);
+        chimney.transform.localScale = new Vector3(0.48f, 0.58f, 0.48f);
+        chimney.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.25f, 0.31f, 0.34f), 0.08f);
+        GameObject chimneyCap = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        chimneyCap.name = "Chimney Cap";
+        chimneyCap.transform.SetParent(chimney.transform, false);
+        chimneyCap.transform.localPosition = new Vector3(0f, 0.8f, 0f);
+        chimneyCap.transform.localScale = new Vector3(1.35f, 0.12f, 1.35f);
+        chimneyCap.GetComponent<Renderer>().sharedMaterial = chimney.GetComponent<Renderer>().sharedMaterial;
+        Destroy(chimney.GetComponent<Collider>());
+        Destroy(chimneyCap.GetComponent<Collider>());
+
+        GameObject smokeObject = new GameObject("Cabin Chimney Smoke");
+        smokeObject.transform.SetParent(cabin.transform, false);
+        smokeObject.transform.localPosition = new Vector3(1.38f, 4.15f, 1.25f);
+        chimneySmoke = smokeObject.AddComponent<ParticleSystem>();
+        ParticleSystem.MainModule smokeMain = chimneySmoke.main;
+        smokeMain.loop = true;
+        smokeMain.startLifetime = new ParticleSystem.MinMaxCurve(2.4f, 3.8f);
+        smokeMain.startSpeed = new ParticleSystem.MinMaxCurve(0.35f, 0.7f);
+        smokeMain.startSize = new ParticleSystem.MinMaxCurve(0.18f, 0.42f);
+        smokeMain.startColor = new Color(0.82f, 0.89f, 0.93f, 0.34f);
+        smokeMain.maxParticles = 48;
+        smokeMain.simulationSpace = ParticleSystemSimulationSpace.Local;
+        ParticleSystem.EmissionModule smokeEmission = chimneySmoke.emission;
+        smokeEmission.rateOverTime = 5f;
+        ParticleSystem.ShapeModule smokeShape = chimneySmoke.shape;
+        smokeShape.shapeType = ParticleSystemShapeType.Sphere;
+        smokeShape.radius = 0.12f;
+        ParticleSystem.VelocityOverLifetimeModule smokeVelocity = chimneySmoke.velocityOverLifetime;
+        smokeVelocity.enabled = true;
+        smokeVelocity.y = new ParticleSystem.MinMaxCurve(0.35f, 0.7f);
+        smokeVelocity.x = new ParticleSystem.MinMaxCurve(-0.08f, 0.08f);
+        ParticleSystem.ColorOverLifetimeModule smokeColor = chimneySmoke.colorOverLifetime;
+        smokeColor.enabled = true;
+        Gradient smokeGradient = new Gradient();
+        smokeGradient.SetKeys(
+            new[]
+            {
+                new GradientColorKey(new Color(0.82f, 0.89f, 0.93f), 0f),
+                new GradientColorKey(new Color(0.72f, 0.81f, 0.87f), 1f)
+            },
+            new[]
+            {
+                new GradientAlphaKey(0f, 0f),
+                new GradientAlphaKey(0.34f, 0.18f),
+                new GradientAlphaKey(0.18f, 0.72f),
+                new GradientAlphaKey(0f, 1f)
+            });
+        smokeColor.color = smokeGradient;
+        chimneySmoke.Play();
 
         GameObject lamp = new GameObject("Cabin Lantern");
         lamp.transform.position = position + new Vector3(0f, 2.25f, -2.55f);
@@ -492,6 +567,14 @@ public sealed class SnowfallBootstrap : MonoBehaviour
         sprintButtonText = sprintButton.GetComponentInChildren<Text>();
         sprintButton.onClick.AddListener(ToggleSprint);
 
+        cabinActionButton = CreateButton(hudPanel.transform, "ОТКРЫТЬ ДВЕРЬ",
+            new Vector2(1f, 1f), new Vector2(270f, 86f), new Vector2(-175f, -245f));
+        cabinActionButtonText = cabinActionButton.GetComponentInChildren<Text>();
+        cabinActionButton.gameObject.SetActive(false);
+        cabinInteraction = gameObject.AddComponent<SnowfallCabinInteraction>();
+        cabinInteraction.Initialize(player.transform, cabinDoorPivot, cabinLight,
+            cabinActionButton, cabinActionButtonText);
+
         Button pauseButton = CreateButton(hudPanel.transform, "ПАУЗА",
             new Vector2(1f, 1f), new Vector2(190f, 82f), new Vector2(-135f, -85f));
         pauseButton.onClick.AddListener(PauseGame);
@@ -545,6 +628,8 @@ public sealed class SnowfallBootstrap : MonoBehaviour
         if (crystalsFound < CrystalsRequired || cabinLight == null) return;
         cabinLight.intensity = 5.5f;
         cabinLight.range = 17f;
+        if (cabinInteraction != null)
+            cabinInteraction.SetLanternBaseIntensity(cabinLight.intensity);
     }
 
     private void ToggleSprint()
@@ -594,6 +679,7 @@ public sealed class SnowfallBootstrap : MonoBehaviour
         UpdatePauseLabels();
         pausePanel.SetActive(true);
         if (weatherController != null) weatherController.SetRunning(false);
+        if (cabinInteraction != null) cabinInteraction.SetGameplayActive(false);
     }
 
     private void ResumeGame()
@@ -602,6 +688,7 @@ public sealed class SnowfallBootstrap : MonoBehaviour
         Time.timeScale = 1f;
         if (pausePanel != null) pausePanel.SetActive(false);
         if (weatherController != null) weatherController.SetRunning(true);
+        if (cabinInteraction != null) cabinInteraction.SetGameplayActive(true);
     }
 
     private void ToggleSound()
@@ -705,6 +792,7 @@ public sealed class SnowfallBootstrap : MonoBehaviour
         hudPanel.SetActive(true);
         player.SetCanMove(true);
         if (weatherController != null) weatherController.SetRunning(true);
+        if (cabinInteraction != null) cabinInteraction.SetGameplayActive(true);
         UpdateQuestLabel();
     }
 }

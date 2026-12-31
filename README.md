@@ -14,6 +14,8 @@ A stylized third-person winter exploration game prototype for Android, built wit
 - Procedural walk cycle for the character.
 - Mobile joystick, touch-drag camera look, jump button, live weather status and pause menu.
 - Generated crystal and quest-complete sound effects with a mute toggle for all game audio.
+- Cabin chimney with animated smoke, a warm flickering lantern and an opening/closing door.
+- Cabin door can be operated with the on-screen interaction button or the E key while nearby.
 - Quality preset toggle, saved between launches.
 
 ## Open the Unity project
@@ -72,9 +74,21 @@ Important: this repository contains the Unity source project and the APK build w
 - Weather teardown now restores the previous fog, ambient lighting, sun intensity and camera background instead of leaving modified scene settings behind.
 - Source validation continues to run before every Android build.
 
+## Stage 7 — interactive winter cabin
+
+- Added a visible chimney with soft procedural smoke.
+- Added a warm lantern with subtle light flicker.
+- Rebuilt the cabin door around a hinge so it opens and closes smoothly.
+- The interaction button appears only when the explorer is close to the cabin; the E key also works in Editor testing.
+- The cabin interaction is disabled while the game is in the menu or paused.
+
+## Build troubleshooting
+
+A green secret-presence check only confirms that the three GitHub secret fields are non-empty. It does not validate their contents. If Unity reports HTTP 401 during activation, verify that UNITY_EMAIL is the email for the same Unity account that owns the Personal license, UNITY_PASSWORD is that Unity account's actual password, and UNITY_LICENSE contains the full contents of the activated Unity_lic.ulf file. If the account is normally accessed through Google, GameCI documents that a separate Unity account password may be needed. Never paste passwords or license contents into chat or commit them to the repository.
+
 ## Project structure
 
-- Assets/Scripts/ — world generation, player, mobile controls and camera, weather, collectibles, progress, audio and animation.
+- Assets/Scripts/ — world generation, player, mobile controls and camera, weather, cabin interaction, collectibles, progress, audio and animation.
 - Assets/Editor/ — scene setup and Android build method.
 - Packages/manifest.json — Unity built-in module dependencies.
 - ProjectSettings/ProjectVersion.txt — pinned Unity Editor version.
