@@ -94,7 +94,8 @@ func _run_tests() -> void:
 	if not _check(game.get("game_state") == "lost", "third drone hit causes defeat"):
 		return
 
-	game.queue_free()
+	game.free()
+	await process_frame
 	await process_frame
 	print("ECHO_STATION_SMOKE_OK")
 	quit(0)
