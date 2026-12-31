@@ -24,6 +24,11 @@ func _run_tests() -> void:
 		return
 	if not _check(game.get("terminals").size() == 3, "exactly three terminals exist"):
 		return
+	if not _check(game.get("code_labels").size() == 3, "three echo clue displays exist"):
+		return
+	var first_clue: Node3D = game.get("code_labels")[0]
+	if not _check(first_clue.get_child_count() == 3, "each echo clue is built from three 3D symbols"):
+		return
 	if not _check(game.has_method("_start_game"), "start method exists"):
 		return
 	if not _check(game.has_method("_pulse_echo"), "echo pulse method exists"):
