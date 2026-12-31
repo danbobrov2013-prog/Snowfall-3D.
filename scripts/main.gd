@@ -447,7 +447,7 @@ func _move_player(delta: float) -> void:
 func _update_camera(delta: float) -> void:
 	if camera_mode == 1:
 		var eye := player.position + Vector3(0, 1.72, 0)
-		var forward := Vector3(sin(player.rotation.y + camera_yaw), camera_pitch, cos(player.rotation.y + camera_yaw)).normalized()
+		var forward := Vector3(sin(player.rotation.y), camera_pitch, cos(player.rotation.y)).normalized()
 		cam.position = cam.position.lerp(eye, minf(delta * 12.0, 1.0))
 		cam.look_at(eye + forward * 12.0)
 		player_visual.visible = false
