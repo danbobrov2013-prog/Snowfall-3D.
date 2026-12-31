@@ -85,9 +85,11 @@ func _run_tests() -> void:
 		return
 
 	game.call("_register_drone_hit")
+	game.set("drone_hit_cooldown", 0.0)
 	game.call("_register_drone_hit")
 	if not _check(int(game.get("signal_integrity")) == 1, "two drone hits leave one integrity"):
 		return
+	game.set("drone_hit_cooldown", 0.0)
 	game.call("_register_drone_hit")
 	if not _check(game.get("game_state") == "lost", "third drone hit causes defeat"):
 		return
