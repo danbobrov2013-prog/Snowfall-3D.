@@ -275,7 +275,7 @@ func _build_reactor_arena() -> void:
 	boss.name = "WARDEN_13"
 	boss.position = BOSS_HOME_POSITION
 	_add_sphere(boss, 1.2, Vector3.ZERO, Color(0.055, 0.09, 0.13))
-	boss_core = _add_sphere(boss, 0.43, Vector3(0, 0, -1.0), Color(0.95, 0.20, 0.08), true)
+	boss_core = _add_sphere(boss, 0.43, Vector3(0, 0, 1.0), Color(0.95, 0.20, 0.08), true)
 	var armor_ring := MeshInstance3D.new()
 	var ring_mesh := TorusMesh.new()
 	ring_mesh.inner_radius = 1.12
@@ -288,7 +288,7 @@ func _build_reactor_arena() -> void:
 	boss.add_child(armor_ring)
 	for arm_sign in [-1.0, 1.0]:
 		_add_cylinder(boss, 0.10, 0.18, 1.45, Vector3(arm_sign * 1.15, 0.0, 0.0), Color(0.18, 0.28, 0.34), Vector3(0, 0, arm_sign * 0.52))
-	_add_point_light(boss, Vector3(0, 0, -1.0), Color(1.0, 0.16, 0.06), 1.4, 4.8)
+	_add_point_light(boss, Vector3(0, 0, 1.0), Color(1.0, 0.16, 0.06), 1.4, 4.8)
 	add_child(boss)
 	boss.visible = false
 
