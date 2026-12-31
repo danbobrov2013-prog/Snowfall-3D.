@@ -39,7 +39,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var input_dir := joystick_vector
 	if input_dir.length() < 0.12:
-		input_dir = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+		input_dir = Vector2(float(Input.is_key_pressed(KEY_D)) - float(Input.is_key_pressed(KEY_A)), float(Input.is_key_pressed(KEY_S)) - float(Input.is_key_pressed(KEY_W))).limit_length(1.0)
 	var direction := (camera_pivot.global_basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
 	direction.y = 0
 	direction = direction.normalized()
@@ -52,7 +52,7 @@ func _physics_process(delta: float) -> void:
 		player.velocity.z = move_toward(player.velocity.z, 0.0, speed * 5.0 * delta)
 	if not player.is_on_floor():
 		player.velocity.y -= 20.0 * delta
-	elif jump_requested or Input.is_action_just_pressed("jump"):
+	elif jump_requested or Input.is_key_pressed(KEY_SPACE):
 		player.velocity.y = 7.0
 	jump_requested = false
 	player.move_and_slide()
@@ -213,6 +213,8 @@ func _create_cabin(pos: Vector3) -> void:
 	door.position = Vector3(0, 1.05, 2.06)
 	cabin.add_child(door)
 	var glow := OmniLight3D.new()
+	glow.add_to_group("cabin_lights")
+	glow.visible = false
 	glow.position = Vector3(0, 2.2, 2.6)
 	glow.light_color = Color(1.0, 0.62, 0.25)
 	glow.light_energy = 1.8
