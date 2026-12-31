@@ -44,6 +44,28 @@ func _run_tests() -> void:
 	game.call("_start_game")
 	if not _check(game.get("game_state") == "playing", "start enters playing"):
 		return
+	if not _check(game.get("archive_shards").size() == 3, "three hidden archive fragments exist"):
+		return
+	if not _check(game.get("headlamp") != null, "the explorer has a headlamp"):
+		return
+	var original_light_state: bool = game.get("headlamp").visible
+	game.call("_toggle_flashlight")
+	if not _check(game.get("headlamp").visible != original_light_state, "flashlight can be toggled"):
+		return
+	game.call("_toggle_flashlight")
+
+	for archive_index in range(3):
+		var shard: Node3D = game.get("archive_shards")[archive_index]
+		game.get("player").global_position = shard.global_position
+		game.set("echo_cooldown", 0.0)
+		game.call("_pulse_echo")
+		if not _check(shard.visible, "ECHO reveals archive fragment %d" % archive_index):
+			return
+		game.call("_try_interact")
+		if not _check(game.get("archive_collected")[archive_index], "archive fragment %d can be collected" % archive_index):
+			return
+	if not _check(game.call("_count_archive_fragments") == 3, "all archive fragments unlock the hidden route"):
+		return
 
 	# A terminal cannot be used without a fresh echo scan.
 	game.get("player").global_position = game.get("terminals")[0].global_position
@@ -82,6 +104,8 @@ func _run_tests() -> void:
 	game.get("player").global_position = game.get("exit_position")
 	game.call("_interact_exit")
 	if not _check(game.get("game_state") == "won", "reaching the exit completes the game"):
+		return
+	if not _check(game.get("message_label").text.contains("СКРЫТАЯ КОНЦОВКА"), "collecting all archive fragments unlocks the secret ending"):
 		return
 
 	game.call("_restart_game")

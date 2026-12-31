@@ -4,6 +4,12 @@ extends Node3D
 # Godot 4.8 / GL Compatibility / Android touch + desktop input.
 
 const TERMINAL_CODES: Array = [[1, 3, 2], [2, 1, 3], [3, 2, 1]]
+const ARCHIVE_POSITIONS: Array = [Vector3(-4.25, 0.82, 17.0), Vector3(4.25, 0.82, 0.0), Vector3(-4.25, 0.82, -12.5)]
+const ARCHIVE_MESSAGES: Array[String] = [
+	"АРХИВ 01: Экипаж отключил связь не ради спасения станции. Они пытались удержать ЭХО внутри ядра.",
+	"АРХИВ 02: Система повторяет голоса тех, кто уже покинул комплекс. Не отвечай ей.",
+	"АРХИВ 03: Ядро можно отключить только снаружи. Если ты читаешь это — лифт уже активен."
+]
 const TERMINAL_Z: Array[float] = [12.0, -2.0, -16.0]
 const DOOR_Z: Array[float] = [6.0, -9.0, -23.0]
 const SYMBOLS: Array[String] = ["△", "○", "□"]
@@ -22,6 +28,10 @@ var terminal_solved: Array[bool] = [false, false, false]
 var doors: Array[StaticBody3D] = []
 var code_labels: Array[Node3D] = []
 var hologram_markers: Array[MeshInstance3D] = []
+var archive_shards: Array[Node3D] = []
+var archive_collected: Array[bool] = [false, false, false]
+var headlamp: SpotLight3D
+var flashlight_button: Button
 var drones: Array[Node3D] = []
 var drone_phase: Array[float] = []
 var drone_z: Array[float] = [8.5, -6.5, -20.5]
@@ -209,6 +219,7 @@ func _build_station() -> void:
 	for i in range(3):
 		_build_terminal(i)
 		_build_hologram_marker(i)
+		_build_archive_shard(i)
 
 	# Small industrial details make each section visually distinct.
 	for z in [18.0, 14.0, 2.0, -4.0, -12.0, -18.0]:
@@ -271,6 +282,27 @@ func _build_hologram_marker(index: int) -> void:
 	hologram_markers.append(marker)
 
 
+func _build_archive_shard(index: int) -> void:
+	var shard := Node3D.new()
+	shard.name = "ArchiveFragment_%02d" % (index + 1)
+	shard.position = ARCHIVE_POSITIONS[index]
+	_add_sphere(shard, 0.24, Vector3.ZERO, Color(0.08, 0.86, 1.0), true)
+	var ring := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.31
+	torus.outer_radius = 0.37
+	torus.rings = 16
+	torus.ring_segments = 8
+	ring.mesh = torus
+	ring.rotation.x = PI * 0.5
+	ring.material_override = _material(Color(0.16, 0.72, 1.0), true)
+	shard.add_child(ring)
+	_add_point_light(shard, Vector3.ZERO, Color(0.05, 0.58, 0.92), 0.7, 3.2)
+	shard.visible = false
+	add_child(shard)
+	archive_shards.append(shard)
+
+
 func _build_player() -> void:
 	player = CharacterBody3D.new()
 	player.name = "Explorer"
@@ -290,6 +322,14 @@ func _build_player() -> void:
 	camera.current = true
 	camera.fov = 78.0
 	player.add_child(camera)
+	headlamp = SpotLight3D.new()
+	headlamp.name = "ExplorerHeadlamp"
+	headlamp.light_color = Color(0.58, 0.82, 1.0)
+	headlamp.light_energy = 1.85
+	headlamp.spot_range = 22.0
+	headlamp.spot_angle = 34.0
+	headlamp.shadow_enabled = false
+	camera.add_child(headlamp)
 	add_child(player)
 
 
@@ -332,7 +372,7 @@ func _build_interface() -> void:
 
 	hud_label = Label.new()
 	hud_label.position = Vector2(26, 20)
-	hud_label.add_theme_font_size_override("font_size", 24)
+	hud_label.add_theme_font_size_override("font_size", 18)
 	hud_label.add_theme_color_override("font_color", Color(0.82, 0.94, 1.0))
 	hud_label.add_theme_color_override("font_outline_color", Color(0.005, 0.02, 0.04))
 	hud_label.add_theme_constant_override("outline_size", 6)
@@ -363,6 +403,8 @@ func _build_interface() -> void:
 	echo_button.pressed.connect(_pulse_echo)
 	interact_button = _ui_button(layer, "E • ВЗАИМОД.", Vector2(-190, -84), Vector2(160, 60), Control.PRESET_BOTTOM_RIGHT, 16)
 	interact_button.pressed.connect(_try_interact)
+	flashlight_button = _ui_button(layer, "СВЕТ: ВКЛ", Vector2(-190, -228), Vector2(160, 60), Control.PRESET_BOTTOM_RIGHT, 16)
+	flashlight_button.pressed.connect(_toggle_flashlight)
 	pause_button = _ui_button(layer, "Ⅱ", Vector2(-84, 22), Vector2(58, 54), Control.PRESET_TOP_RIGHT, 24)
 	pause_button.pressed.connect(_toggle_pause)
 
@@ -396,7 +438,7 @@ func _build_interface() -> void:
 	menu.add_child(subtitle)
 
 	var story := Label.new()
-	story.text = "ГЛУБИНА 1300 М • СВЯЗЬ ПОТЕРЯНА\nНайди три кода. Открой центральный лифт.\nИмпульс ЭХО показывает то, чего не видно."
+	story.text = "ГЛУБИНА 1300 М • СВЯЗЬ ПОТЕРЯНА\nНайди три кода. Открой центральный лифт.\nИмпульс ЭХО проявляет коды и три фрагмента памяти."
 	story.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	story.add_theme_font_size_override("font_size", 18)
 	story.add_theme_color_override("font_color", Color(0.63, 0.77, 0.86))
@@ -490,6 +532,7 @@ func _reset_world() -> void:
 	signal_integrity = 3
 	terminals_completed = 0
 	terminal_solved = [false, false, false]
+	archive_collected = [false, false, false]
 	exit_unlocked = false
 	checkpoint_index = 0
 	active_terminal_index = -1
@@ -500,6 +543,10 @@ func _reset_world() -> void:
 	elapsed_time = 0.0
 	message_timer = 0.0
 	_set_echo_visibility(false)
+	for shard in archive_shards:
+		shard.visible = false
+	headlamp.visible = true
+	flashlight_button.text = "СВЕТ: ВКЛ"
 	for i in range(drones.size()):
 		drones[i].position = Vector3(0, 1.75, drone_z[i])
 	for i in range(doors.size()):
@@ -529,6 +576,8 @@ func _set_game_ui_visible(value: bool) -> void:
 		echo_button.visible = value
 	if interact_button:
 		interact_button.visible = value
+	if flashlight_button:
+		flashlight_button.visible = value
 	if pause_button:
 		pause_button.visible = value
 
@@ -567,6 +616,14 @@ func _toggle_pause() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+func _toggle_flashlight() -> void:
+	if not is_instance_valid(headlamp):
+		return
+	headlamp.visible = not headlamp.visible
+	flashlight_button.text = "СВЕТ: ВКЛ" if headlamp.visible else "СВЕТ: ВЫКЛ"
+	_set_message("ФОНАРЬ ВКЛЮЧЁН" if headlamp.visible else "ФОНАРЬ ВЫКЛЮЧЕН", 1.0)
+
+
 func _pulse_echo() -> void:
 	if game_state != "playing" or echo_cooldown > 0.0:
 		return
@@ -585,6 +642,8 @@ func _set_echo_visibility(value: bool) -> void:
 		label.visible = value
 	for marker in hologram_markers:
 		marker.visible = value
+	for i in range(archive_shards.size()):
+		archive_shards[i].visible = value and not archive_collected[i]
 
 
 func _begin_terminal(index: int) -> void:
@@ -673,6 +732,20 @@ func _cancel_puzzle() -> void:
 func _try_interact() -> void:
 	if game_state != "playing":
 		return
+	for i in range(archive_shards.size()):
+		if archive_collected[i] or not archive_shards[i].visible:
+			continue
+		var shard_delta := player.global_position - archive_shards[i].global_position
+		if Vector2(shard_delta.x, shard_delta.z).length() <= 2.7:
+			archive_collected[i] = true
+			archive_shards[i].visible = false
+			var archive_total := _count_archive_fragments()
+			var archive_text := ARCHIVE_MESSAGES[i]
+			if archive_total >= 3:
+				archive_text += "\nСКРЫТЫЙ ФИНАЛ ДОСТУПЕН • ВСЕ ФРАГМЕНТЫ СОБРАНЫ"
+			_set_message(archive_text, 3.6)
+			_update_hud()
+			return
 	for i in range(terminals.size()):
 		var delta := player.global_position - terminals[i].global_position
 		if Vector2(delta.x, delta.z).length() <= 3.6:
@@ -693,7 +766,10 @@ func _interact_exit() -> void:
 		return
 	game_state = "won"
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	message_label.text = "СВЯЗЬ ВОССТАНОВЛЕНА\nСТАНЦИЯ 13 • МИССИЯ ВЫПОЛНЕНА\n\nКоснись экрана или нажми Enter, чтобы сыграть снова"
+	if _count_archive_fragments() >= 3:
+		message_label.text = "ПАМЯТЬ ВОССТАНОВЛЕНА\nСТАНЦИЯ 13 • СКРЫТАЯ КОНЦОВКА\nТАЙНА ЯДРА РАСКРЫТА\n\nКоснись экрана или нажми Enter для повтора"
+	else:
+		message_label.text = "СВЯЗЬ ВОССТАНОВЛЕНА\nСТАНЦИЯ 13 • МИССИЯ ВЫПОЛНЕНА\n\nКоснись экрана или нажми Enter, чтобы сыграть снова"
 	message_label.visible = true
 	interact_button.text = "РЕСТАРТ"
 
@@ -742,7 +818,7 @@ func _update_drones(delta: float) -> void:
 func _update_hud() -> void:
 	if not is_instance_valid(hud_label):
 		return
-	hud_label.text = "СТАНЦИЯ 13   •   СЕКТОРЫ %d/3   •   СИГНАЛ %d/3" % [terminals_completed, signal_integrity]
+	hud_label.text = "СТАНЦИЯ 13   •   СЕКТОРЫ %d/3   •   СИГНАЛ %d/3   •   АРХИВ %d/3" % [terminals_completed, signal_integrity, _count_archive_fragments()]
 	if exit_unlocked:
 		objective_label.text = "ЦЕЛЬ: ДОБЕРИСЬ ДО ЦЕНТРАЛЬНОГО ЛИФТА"
 	elif terminals_completed < 3:
@@ -753,6 +829,14 @@ func _update_hud() -> void:
 	else:
 		echo_button.disabled = false
 		echo_button.text = "ЭХО"
+
+
+func _count_archive_fragments() -> int:
+	var total := 0
+	for collected in archive_collected:
+		if collected:
+			total += 1
+	return total
 
 
 func _set_message(text_value: String, duration: float = 1.8) -> void:
@@ -815,6 +899,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_pulse_echo()
 			elif event.keycode == KEY_E:
 				_try_interact()
+			elif event.keycode == KEY_F:
+				_toggle_flashlight()
 		elif game_state == "puzzle":
 			if event.keycode == KEY_1:
 				_submit_symbol(1)
