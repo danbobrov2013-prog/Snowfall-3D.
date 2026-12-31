@@ -1,0 +1,433 @@
+using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.EventSystems;
+
+public sealed class SnowfallBootstrap : MonoBehaviour
+{
+    private SnowfallPlayerController player;
+    private SnowfallMobileControls mobileControls;
+    private ParticleSystem snowfall;
+    private GameObject menuPanel;
+    private GameObject hudPanel;
+    private Text hintText;
+    private Material snowMaterial, darkPineMaterial, lightPineMaterial, woodMaterial;
+    private Mesh coneMesh;
+    private bool gameStarted;
+
+    private void Awake()
+    {
+        Application.targetFrameRate = 60;
+        Screen.orientation = ScreenOrientation.LandscapeLeft;
+        Screen.autorotateToPortrait = false;
+        Screen.autorotateToPortraitUpsideDown = false;
+        Random.InitState(20261231);
+        CreateMaterials();
+        CreateEnvironment();
+        CreatePlayer();
+        CreateInterface();
+    }
+
+    private void Update()
+    {
+        if (gameStarted && snowfall != null && player != null)
+            snowfall.transform.position = player.transform.position + Vector3.up * 13f;
+    }
+
+    private void CreateMaterials()
+    {
+        snowMaterial = MakeMaterial(new Color(0.82f, 0.91f, 0.98f), 0.08f);
+        darkPineMaterial = MakeMaterial(new Color(0.035f, 0.18f, 0.20f), 0.12f);
+        lightPineMaterial = MakeMaterial(new Color(0.12f, 0.34f, 0.33f), 0.1f);
+        woodMaterial = MakeMaterial(new Color(0.28f, 0.16f, 0.10f), 0.12f);
+        coneMesh = BuildConeMesh();
+    }
+
+    private Material MakeMaterial(Color color, float smoothness)
+    {
+        Shader shader = Shader.Find("Standard");
+        if (shader == null) shader = Shader.Find("Universal Render Pipeline/Lit");
+        Material material = new Material(shader);
+        material.color = color;
+        if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", smoothness);
+        return material;
+    }
+
+    private void CreateEnvironment()
+    {
+        Camera camera = Camera.main;
+        if (camera == null)
+        {
+            GameObject cameraObject = new GameObject("Main Camera");
+            cameraObject.tag = "MainCamera";
+            camera = cameraObject.AddComponent<Camera>();
+        }
+        camera.clearFlags = CameraClearFlags.SolidColor;
+        camera.backgroundColor = new Color(0.48f, 0.70f, 0.84f);
+        camera.fieldOfView = 62f;
+        camera.nearClipPlane = 0.1f;
+        camera.farClipPlane = 220f;
+
+        GameObject lightObject = new GameObject("Winter Sun");
+        Light sun = lightObject.AddComponent<Light>();
+        sun.type = LightType.Directional;
+        sun.intensity = 1.15f;
+        sun.color = new Color(0.82f, 0.91f, 1f);
+        lightObject.transform.rotation = Quaternion.Euler(38f, -32f, 0f);
+        RenderSettings.ambientLight = new Color(0.58f, 0.68f, 0.77f);
+
+        GameObject ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
+        ground.name = "Snowfield";
+        ground.transform.localScale = new Vector3(12f, 1f, 12f);
+        ground.GetComponent<Renderer>().sharedMaterial = snowMaterial;
+
+        CreateDistantMountains();
+        CreateSnowDrifts();
+        CreateForest();
+        CreateCabin(new Vector3(13f, 0f, 13f));
+        CreateFrozenPond(new Vector3(-13f, 0.025f, 12f));
+        CreateSnowfall();
+    }
+
+    private void CreateDistantMountains()
+    {
+        Material mountainMaterial = MakeMaterial(new Color(0.52f, 0.68f, 0.78f), 0.05f);
+        Material peakMaterial = MakeMaterial(new Color(0.91f, 0.96f, 1f), 0.04f);
+        for (int i = 0; i < 13; i++)
+        {
+            float angle = i * Mathf.PI * 2f / 13f;
+            float distance = Random.Range(62f, 78f);
+            float height = Random.Range(18f, 34f);
+            Vector3 position = new Vector3(Mathf.Cos(angle) * distance, height * 0.36f - 2f, Mathf.Sin(angle) * distance);
+            GameObject mountain = CreateVisual(PrimitiveType.Sphere, "Snow Mountain", position,
+                new Vector3(Random.Range(15f, 23f), height, Random.Range(15f, 23f)), mountainMaterial);
+            mountain.transform.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), Random.Range(-8f, 8f));
+            CreateVisual(PrimitiveType.Sphere, "Snow Peak", position + Vector3.up * height * 0.48f,
+                new Vector3(8f, height * 0.42f, 8f), peakMaterial);
+        }
+    }
+
+    private void CreateSnowDrifts()
+    {
+        for (int i = 0; i < 32; i++)
+        {
+            Vector3 position = new Vector3(Random.Range(-48f, 48f), -0.45f, Random.Range(-48f, 48f));
+            if (new Vector2(position.x, position.z).magnitude < 8f) continue;
+            GameObject drift = CreateVisual(PrimitiveType.Sphere, "Soft Snow Drift", position,
+                new Vector3(Random.Range(4f, 10f), Random.Range(0.5f, 1.5f), Random.Range(3f, 8f)), snowMaterial);
+            drift.transform.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+        }
+    }
+
+    private void CreateForest()
+    {
+        for (int i = 0; i < 82; i++)
+        {
+            Vector2 point = Random.insideUnitCircle * 49f;
+            if (point.magnitude < 10f || Vector2.Distance(point, new Vector2(13f, 13f)) < 8f) continue;
+            CreatePine(new Vector3(point.x, 0f, point.y), Random.Range(0.75f, 1.45f));
+        }
+    }
+
+    private void CreatePine(Vector3 position, float scale)
+    {
+        GameObject tree = new GameObject("Snow Pine");
+        tree.transform.position = position;
+        tree.transform.localScale = Vector3.one * scale;
+        GameObject trunk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        trunk.name = "Trunk";
+        trunk.transform.SetParent(tree.transform, false);
+        trunk.transform.localPosition = new Vector3(0f, 1f, 0f);
+        trunk.transform.localScale = new Vector3(0.23f, 1.05f, 0.23f);
+        trunk.GetComponent<Renderer>().sharedMaterial = woodMaterial;
+        AddCone(tree.transform, new Vector3(0f, 2.15f, 0f), new Vector3(1.65f, 2.25f, 1.65f), darkPineMaterial);
+        AddCone(tree.transform, new Vector3(0f, 3.05f, 0f), new Vector3(1.35f, 1.95f, 1.35f), lightPineMaterial);
+        AddCone(tree.transform, new Vector3(0f, 3.85f, 0f), new Vector3(1.05f, 1.75f, 1.05f), snowMaterial);
+    }
+
+    private void AddCone(Transform parent, Vector3 localPosition, Vector3 localScale, Material material)
+    {
+        GameObject cone = new GameObject("Pine Branches");
+        cone.transform.SetParent(parent, false);
+        cone.transform.localPosition = localPosition;
+        cone.transform.localScale = localScale;
+        cone.AddComponent<MeshFilter>().sharedMesh = coneMesh;
+        cone.AddComponent<MeshRenderer>().sharedMaterial = material;
+    }
+
+    private Mesh BuildConeMesh()
+    {
+        const int sides = 9;
+        Vector3[] vertices = new Vector3[sides + 1];
+        int[] triangles = new int[sides * 6];
+        vertices[0] = new Vector3(0f, 1f, 0f);
+        for (int i = 0; i < sides; i++)
+        {
+            float angle = i * Mathf.PI * 2f / sides;
+            vertices[i + 1] = new Vector3(Mathf.Cos(angle), -1f, Mathf.Sin(angle));
+            int next = (i + 1) % sides + 1;
+            int index = i * 6;
+            triangles[index] = 0; triangles[index + 1] = next; triangles[index + 2] = i + 1;
+            triangles[index + 3] = 1; triangles[index + 4] = i + 1; triangles[index + 5] = next;
+        }
+        Mesh mesh = new Mesh();
+        mesh.name = "Low Poly Pine Cone";
+        mesh.vertices = vertices;
+        mesh.triangles = triangles;
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+        return mesh;
+    }
+
+    private void CreateCabin(Vector3 position)
+    {
+        GameObject cabin = new GameObject("Warm Winter Cabin");
+        cabin.transform.position = position;
+        GameObject body = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        body.name = "Wooden Cabin";
+        body.transform.SetParent(cabin.transform, false);
+        body.transform.localPosition = new Vector3(0f, 1.45f, 0f);
+        body.transform.localScale = new Vector3(4.8f, 2.9f, 4f);
+        body.GetComponent<Renderer>().sharedMaterial = woodMaterial;
+
+        Material roofMaterial = MakeMaterial(new Color(0.12f, 0.22f, 0.29f), 0.08f);
+        CreateRoofPiece(cabin.transform, new Vector3(-1.15f, 3.05f, 0f), -32f, roofMaterial);
+        CreateRoofPiece(cabin.transform, new Vector3(1.15f, 3.05f, 0f), 32f, roofMaterial);
+
+        Material windowMaterial = MakeMaterial(new Color(1f, 0.72f, 0.34f), 0.45f);
+        CreateVisual(PrimitiveType.Cube, "Warm Window", position + new Vector3(-1.2f, 1.8f, -2.04f),
+            new Vector3(0.9f, 0.9f, 0.08f), windowMaterial);
+        CreateVisual(PrimitiveType.Cube, "Warm Window", position + new Vector3(1.2f, 1.8f, -2.04f),
+            new Vector3(0.9f, 0.9f, 0.08f), windowMaterial);
+        GameObject door = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        door.name = "Cabin Door";
+        door.transform.position = position + new Vector3(0f, 0.95f, -2.04f);
+        door.transform.localScale = new Vector3(0.85f, 1.9f, 0.12f);
+        door.GetComponent<Renderer>().sharedMaterial = MakeMaterial(new Color(0.14f, 0.09f, 0.07f), 0.1f);
+
+        GameObject lamp = new GameObject("Cabin Lantern");
+        lamp.transform.position = position + new Vector3(0f, 2.25f, -2.55f);
+        Light glow = lamp.AddComponent<Light>();
+        glow.type = LightType.Point;
+        glow.color = new Color(1f, 0.62f, 0.28f);
+        glow.intensity = 2.2f;
+        glow.range = 8f;
+    }
+
+    private void CreateRoofPiece(Transform parent, Vector3 localPosition, float angle, Material material)
+    {
+        GameObject piece = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        piece.name = "Snowy Roof";
+        piece.transform.SetParent(parent, false);
+        piece.transform.localPosition = localPosition;
+        piece.transform.localRotation = Quaternion.Euler(0f, 0f, angle);
+        piece.transform.localScale = new Vector3(2.85f, 0.28f, 4.65f);
+        piece.GetComponent<Renderer>().sharedMaterial = material;
+    }
+
+    private void CreateFrozenPond(Vector3 position)
+    {
+        Material iceMaterial = MakeMaterial(new Color(0.38f, 0.73f, 0.83f), 0.82f);
+        GameObject pond = CreateVisual(PrimitiveType.Cylinder, "Frozen Pond", position,
+            new Vector3(8f, 0.08f, 5.2f), iceMaterial);
+        pond.transform.rotation = Quaternion.Euler(0f, -18f, 0f);
+        CreateVisual(PrimitiveType.Sphere, "Snowy Pond Edge", position + new Vector3(0f, 0.02f, 2.2f),
+            new Vector3(8.5f, 0.22f, 1.1f), snowMaterial);
+    }
+
+    private void CreateSnowfall()
+    {
+        GameObject snowObject = new GameObject("Falling Snow");
+        snowObject.transform.position = new Vector3(0f, 13f, 0f);
+        snowfall = snowObject.AddComponent<ParticleSystem>();
+        ParticleSystem.MainModule main = snowfall.main;
+        main.loop = true; main.startLifetime = 8f;
+        main.startSpeed = new ParticleSystem.MinMaxCurve(0.8f, 1.8f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.045f, 0.11f);
+        main.startColor = new Color(1f, 1f, 1f, 0.9f);
+        main.maxParticles = 1100;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        ParticleSystem.EmissionModule emission = snowfall.emission;
+        emission.rateOverTime = 115f;
+        ParticleSystem.ShapeModule shape = snowfall.shape;
+        shape.shapeType = ParticleSystemShapeType.Box;
+        shape.scale = new Vector3(55f, 13f, 55f);
+        ParticleSystem.VelocityOverLifetimeModule velocity = snowfall.velocityOverLifetime;
+        velocity.enabled = true;
+        velocity.x = new ParticleSystem.MinMaxCurve(-0.25f, 0.25f);
+        velocity.y = new ParticleSystem.MinMaxCurve(-0.7f, -1.3f);
+        snowfall.Play();
+    }
+
+    private void CreatePlayer()
+    {
+        GameObject playerObject = new GameObject("Snow Explorer");
+        playerObject.transform.position = new Vector3(0f, 0.1f, -2f);
+        CharacterController character = playerObject.AddComponent<CharacterController>();
+        character.height = 1.85f; character.radius = 0.37f;
+        character.center = new Vector3(0f, 0.93f, 0f);
+        character.slopeLimit = 48f; character.stepOffset = 0.32f;
+
+        Material coat = MakeMaterial(new Color(0.15f, 0.34f, 0.64f), 0.18f);
+        Material scarf = MakeMaterial(new Color(0.84f, 0.24f, 0.18f), 0.12f);
+        Material skin = MakeMaterial(new Color(0.82f, 0.62f, 0.47f), 0.08f);
+        CreatePlayerPart(playerObject.transform, PrimitiveType.Capsule, "Winter Jacket",
+            new Vector3(0f, 0.92f, 0f), new Vector3(0.72f, 0.9f, 0.52f), coat);
+        CreatePlayerPart(playerObject.transform, PrimitiveType.Sphere, "Head",
+            new Vector3(0f, 1.66f, 0f), new Vector3(0.46f, 0.46f, 0.46f), skin);
+        CreatePlayerPart(playerObject.transform, PrimitiveType.Sphere, "Blue Winter Hat",
+            new Vector3(0f, 1.89f, 0f), new Vector3(0.49f, 0.2f, 0.49f), coat);
+        CreatePlayerPart(playerObject.transform, PrimitiveType.Cube, "Red Scarf",
+            new Vector3(0f, 1.32f, 0.23f), new Vector3(0.59f, 0.16f, 0.14f), scarf);
+
+        player = playerObject.AddComponent<SnowfallPlayerController>();
+        Camera.main.transform.position = new Vector3(0f, 6.5f, -10f);
+        SnowfallCameraFollow follow = Camera.main.gameObject.AddComponent<SnowfallCameraFollow>();
+        follow.Target = playerObject.transform;
+        follow.SnapImmediately();
+    }
+
+    private void CreatePlayerPart(Transform parent, PrimitiveType type, string objectName,
+        Vector3 localPosition, Vector3 localScale, Material material)
+    {
+        GameObject part = GameObject.CreatePrimitive(type);
+        part.name = objectName; part.transform.SetParent(parent, false);
+        part.transform.localPosition = localPosition; part.transform.localScale = localScale;
+        part.GetComponent<Renderer>().sharedMaterial = material;
+        Collider collider = part.GetComponent<Collider>();
+        if (collider != null) Destroy(collider);
+    }
+
+    private GameObject CreateVisual(PrimitiveType type, string objectName,
+        Vector3 position, Vector3 scale, Material material)
+    {
+        GameObject item = GameObject.CreatePrimitive(type);
+        item.name = objectName; item.transform.position = position; item.transform.localScale = scale;
+        Renderer renderer = item.GetComponent<Renderer>();
+        if (renderer != null) renderer.sharedMaterial = material;
+        Collider collider = item.GetComponent<Collider>();
+        if (collider != null) Destroy(collider);
+        return item;
+    }
+
+    private void CreateInterface()
+    {
+        if (EventSystem.current == null)
+        {
+            GameObject eventSystem = new GameObject("EventSystem");
+            eventSystem.AddComponent<EventSystem>();
+            eventSystem.AddComponent<StandaloneInputModule>();
+        }
+
+        GameObject canvasObject = new GameObject("Snowfall UI");
+        canvasObject.AddComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+        canvasObject.AddComponent<GraphicRaycaster>();
+        CanvasScaler scaler = canvasObject.AddComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.matchWidthOrHeight = 0.5f;
+
+        menuPanel = CreatePanel("Main Menu", canvasObject.transform, new Color(0.025f, 0.075f, 0.12f, 0.58f));
+        CreateLabel(menuPanel.transform, "SNOWFALL 3D", 92, Color.white, TextAnchor.MiddleCenter,
+            new Vector2(0.5f, 0.72f), Vector2.zero, new Vector2(1200f, 160f), FontStyle.Bold);
+        CreateLabel(menuPanel.transform, "ТИШИНА ЗИМНЕГО ЛЕСА ЖДЁТ ТЕБЯ", 31,
+            new Color(0.83f, 0.93f, 1f), TextAnchor.MiddleCenter,
+            new Vector2(0.5f, 0.60f), Vector2.zero, new Vector2(1000f, 70f), FontStyle.Normal);
+        Button startButton = CreateButton(menuPanel.transform, "НАЧАТЬ ПУТЕШЕСТВИЕ",
+            new Vector2(0.5f, 0.43f), new Vector2(500f, 105f));
+        startButton.onClick.AddListener(StartGame);
+        CreateLabel(menuPanel.transform, "3D WINTER EXPLORATION  •  ANDROID", 22,
+            new Color(0.72f, 0.84f, 0.91f), TextAnchor.MiddleCenter,
+            new Vector2(0.5f, 0.22f), Vector2.zero, new Vector2(900f, 55f), FontStyle.Normal);
+
+        hudPanel = CreatePanel("Game HUD", canvasObject.transform, new Color(0f, 0f, 0f, 0f));
+        hudPanel.GetComponent<Image>().raycastTarget = false;
+        GameObject joystick = CreatePanel("Virtual Joystick", hudPanel.transform, new Color(0.08f, 0.18f, 0.27f, 0.48f));
+        SetRect(joystick.GetComponent<RectTransform>(), Vector2.zero, Vector2.zero,
+            new Vector2(185f, 165f), new Vector2(255f, 255f));
+        joystick.GetComponent<Image>().raycastTarget = true;
+        GameObject knob = CreatePanel("Joystick Handle", joystick.transform, new Color(0.84f, 0.94f, 1f, 0.78f));
+        SetRect(knob.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            Vector2.zero, new Vector2(105f, 105f));
+        mobileControls = joystick.AddComponent<SnowfallMobileControls>();
+        mobileControls.Handle = knob.GetComponent<RectTransform>();
+
+        Button jumpButton = CreateButton(hudPanel.transform, "ПРЫЖОК",
+            new Vector2(1f, 0f), new Vector2(175f, 145f), new Vector2(-190f, 150f));
+        jumpButton.onClick.AddListener(() => player.Jump());
+        hintText = CreateLabel(hudPanel.transform, "Найди хижину у леса", 26,
+            Color.white, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f),
+            new Vector2(0f, -42f), new Vector2(760f, 70f), FontStyle.Bold);
+        CreateLabel(hudPanel.transform, "ДЖОЙСТИК — ДВИЖЕНИЕ", 18,
+            new Color(0.86f, 0.94f, 1f, 0.85f), TextAnchor.MiddleLeft,
+            Vector2.zero, new Vector2(45f, 24f), new Vector2(340f, 42f), FontStyle.Normal);
+        hudPanel.SetActive(false);
+    }
+
+    private GameObject CreatePanel(string objectName, Transform parent, Color color)
+    {
+        GameObject panel = new GameObject(objectName, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        panel.transform.SetParent(parent, false);
+        panel.GetComponent<Image>().color = color;
+        RectTransform rect = panel.GetComponent<RectTransform>();
+        rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one;
+        rect.offsetMin = Vector2.zero; rect.offsetMax = Vector2.zero;
+        return panel;
+    }
+
+    private Text CreateLabel(Transform parent, string value, int fontSize, Color color,
+        TextAnchor alignment, Vector2 anchor, Vector2 position, Vector2 size, FontStyle style)
+    {
+        GameObject labelObject = new GameObject("Text - " + value, typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+        labelObject.transform.SetParent(parent, false);
+        Text label = labelObject.GetComponent<Text>();
+        label.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        label.text = value; label.fontSize = fontSize; label.color = color;
+        label.alignment = alignment; label.fontStyle = style;
+        label.horizontalOverflow = HorizontalWrapMode.Wrap;
+        label.verticalOverflow = VerticalWrapMode.Overflow;
+        label.raycastTarget = false;
+        SetRect(label.rectTransform, anchor, new Vector2(0.5f, 0.5f), position, size);
+        return label;
+    }
+
+    private Button CreateButton(Transform parent, string caption, Vector2 anchor,
+        Vector2 size, Vector2? position = null)
+    {
+        GameObject buttonObject = new GameObject("Button - " + caption,
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+        buttonObject.transform.SetParent(parent, false);
+        Image image = buttonObject.GetComponent<Image>();
+        image.color = new Color(0.28f, 0.62f, 0.79f, 0.96f);
+        Button button = buttonObject.GetComponent<Button>();
+        button.targetGraphic = image;
+        ColorBlock colors = button.colors;
+        colors.normalColor = new Color(0.72f, 0.9f, 1f, 1f);
+        colors.highlightedColor = Color.white;
+        colors.pressedColor = new Color(0.48f, 0.72f, 0.85f, 1f);
+        button.colors = colors;
+        SetRect(buttonObject.GetComponent<RectTransform>(), anchor, new Vector2(0.5f, 0.5f),
+            position ?? Vector2.zero, size);
+        Text captionText = CreateLabel(buttonObject.transform, caption, 27, new Color(0.035f, 0.12f, 0.19f),
+            TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), Vector2.zero, size, FontStyle.Bold);
+        captionText.rectTransform.anchorMin = Vector2.zero;
+        captionText.rectTransform.anchorMax = Vector2.one;
+        captionText.rectTransform.offsetMin = Vector2.zero;
+        captionText.rectTransform.offsetMax = Vector2.zero;
+        return button;
+    }
+
+    private void SetRect(RectTransform rect, Vector2 anchor, Vector2 pivot, Vector2 position, Vector2 size)
+    {
+        rect.anchorMin = anchor; rect.anchorMax = anchor; rect.pivot = pivot;
+        rect.anchoredPosition = position; rect.sizeDelta = size;
+    }
+
+    private void StartGame()
+    {
+        gameStarted = true;
+        menuPanel.SetActive(false);
+        hudPanel.SetActive(true);
+        player.SetCanMove(true);
+        if (hintText != null) hintText.text = "Исследуй зимний лес и найди хижину";
+    }
+}
