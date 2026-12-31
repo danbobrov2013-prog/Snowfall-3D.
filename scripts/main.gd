@@ -1,234 +1,544 @@
 extends Node3D
 
+# Snowfall 3D — Winter Update 1
+# Godot 4.3+, mobile-friendly procedural 3D scene.
+
 const GOAL := 10
-const TIME := 90.0
+const ROUND_TIME := 120.0
+const ARENA := 15.0
+const PLAYER_SPEED := 7.2
+const SPRINT_SPEED := 10.0
+
 var player: Node3D
+var player_visual: Node3D
 var cam: Camera3D
 var gift: Node3D
-var balls: Array[Node3D] = []
 var hud: Label
-var msg: Label
+var message: Label
+var balls: Array[Node3D] = []
+var ball_velocities: Array[Vector3] = []
+var snowflakes: CPUParticles3D
+
 var score := 0
 var lives := 3
-var left := TIME
-var vy := 0.0
-var safe := 0.0
-var over := false
-var finger := -1
-var origin := Vector2.ZERO
-var stick := Vector2.ZERO
+var time_left := ROUND_TIME
+var vertical_speed := 0.0
+var invulnerable := 0.0
+var game_over := false
+var touch_id := -1
+var touch_origin := Vector2.ZERO
+var touch_vector := Vector2.ZERO
+var move_direction := Vector2.ZERO
+var gift_phase := 0.0
+var combo := 0
+var combo_timer := 0.0
+var camera_target := Vector3.ZERO
+var mobile_controls: Control
+
 
 func _ready() -> void:
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.35, 0.5, 0.72)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.8, 0.85, 1)
-	env.ambient_light_energy = 0.55
-	var we := WorldEnvironment.new()
-	we.environment = env
-	add_child(we)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-50, -35, 0)
-	sun.light_energy = 0.8
-	add_child(sun)
-	part(self, box(Vector3(60, 1, 60)), Color(0.92, 0.95, 1), Vector3(0, -0.5, 0))
-	for i in 56:
-		var a := TAU * i / 56.0
-		tree(Vector3(cos(a), 0, sin(a)) * randf_range(17, 22))
-	player = snowman()
-	gift = Node3D.new()
-	add_child(gift)
-	part(gift, box(Vector3.ONE), Color(0.85, 0.1, 0.15), Vector3.ZERO)
-	part(gift, box(Vector3(1.05, 1.05, 0.22)), Color(1, 0.82, 0.2), Vector3.ZERO)
-	part(gift, box(Vector3(0.22, 1.06, 1.06)), Color(1, 0.82, 0.2), Vector3.ZERO)
-	cam = Camera3D.new()
-	add_child(cam)
-	snowfall()
-	var ui := CanvasLayer.new()
-	add_child(ui)
-	hud = label(ui, 36)
-	hud.position = Vector2(30, 20)
-	msg = label(ui, 44)
-	msg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	msg.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	restart()
+	randomize()
+	_build_environment()
+	_build_world()
+	_build_player()
+	_build_gift()
+	_build_camera()
+	_build_snow()
+	_build_hud()
+	_restart_round()
 
-func box(s: Vector3) -> BoxMesh:
-	var m := BoxMesh.new()
-	m.size = s
-	return m
-
-func ball(r: float) -> SphereMesh:
-	var m := SphereMesh.new()
-	m.radius = r
-	m.height = r * 2
-	return m
-
-func cone(r: float, h: float, top := 0.0) -> CylinderMesh:
-	var m := CylinderMesh.new()
-	m.bottom_radius = r
-	m.top_radius = top
-	m.height = h
-	return m
-
-func part(parent: Node, mesh: Mesh, color: Color, pos: Vector3) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mi.mesh = mesh
-	mi.material_override = mat
-	mi.position = pos
-	parent.add_child(mi)
-	return mi
-
-func tree(p: Vector3) -> void:
-	part(self, cone(0.3, 1.0, 0.3), Color(0.35, 0.22, 0.12), p + Vector3(0, 0.5, 0))
-	for i in 3:
-		part(self, cone(1.6 - i * 0.4, 1.5), Color(0.08, 0.32, 0.22), p + Vector3(0, 1.6 + i * 0.8, 0))
-	part(self, cone(0.35, 0.5), Color.WHITE, p + Vector3(0, 3.9, 0))
-
-func snowman() -> Node3D:
-	var n := Node3D.new()
-	add_child(n)
-	part(n, ball(0.6), Color.WHITE, Vector3(0, 0.6, 0))
-	part(n, ball(0.42), Color.WHITE, Vector3(0, 1.4, 0))
-	part(n, ball(0.3), Color.WHITE, Vector3(0, 1.98, 0))
-	var nose := part(n, cone(0.08, 0.35), Color(1, 0.45, 0.05), Vector3(0, 1.98, 0.42))
-	nose.rotation_degrees.x = 90
-	for x in [-0.11, 0.11]:
-		part(n, ball(0.045), Color.BLACK, Vector3(x, 2.08, 0.27))
-	part(n, cone(0.45, 0.14, 0.45), Color(0.85, 0.1, 0.15), Vector3(0, 1.72, 0))
-	part(n, cone(0.24, 0.4, 0.24), Color(0.1, 0.1, 0.14), Vector3(0, 2.42, 0))
-	return n
-
-func snowfall() -> void:
-	var p := CPUParticles3D.new()
-	p.mesh = ball(0.05)
-	p.amount = 500
-	p.lifetime = 7.0
-	p.preprocess = 7.0
-	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	p.emission_box_extents = Vector3(22, 0.5, 22)
-	p.direction = Vector3.DOWN
-	p.gravity = Vector3.ZERO
-	p.initial_velocity_min = 1.2
-	p.initial_velocity_max = 2.2
-	p.position.y = 11
-	add_child(p)
-
-func label(parent: Node, size: int) -> Label:
-	var l := Label.new()
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_outline_color", Color(0.05, 0.1, 0.25))
-	l.add_theme_constant_override("outline_size", 10)
-	parent.add_child(l)
-	return l
-
-func restart() -> void:
-	score = 0
-	lives = 3
-	left = TIME
-	over = false
-	vy = 0.0
-	safe = 2.0
-	player.position = Vector3.ZERO
-	cam.position = Vector3(0, 9, 11)
-	cam.look_at(Vector3(0, 1, 0))
-	for b in balls:
-		b.queue_free()
-	balls.clear()
-	add_ball()
-	move_gift()
-	msg.text = ""
-
-func move_gift() -> void:
-	var p := player.position
-	while p.distance_to(player.position) < 6:
-		p = Vector3(randf_range(-11, 11), 0, randf_range(-11, 11))
-	gift.position = Vector3(p.x, 0.8, p.z)
-
-func add_ball() -> void:
-	var b := Node3D.new()
-	add_child(b)
-	part(b, ball(0.7), Color(0.6, 0.75, 0.95), Vector3.ZERO)
-	var x := 13.0 if player.position.x < 0 else -13.0
-	b.position = Vector3(x, 0.7, randf_range(-10, 10))
-	var v := Vector2(-signf(x), randf_range(-0.8, 0.8)).normalized() * (4.0 + score * 0.3)
-	b.set_meta("v", Vector3(v.x, 0, v.y))
-	balls.append(b)
-
-func jump() -> void:
-	if player.position.y <= 0.0:
-		vy = 8.0
-
-func _unhandled_input(e: InputEvent) -> void:
-	var half := get_viewport().get_visible_rect().size.x * 0.5
-	if e is InputEventScreenTouch:
-		if e.pressed:
-			if over:
-				restart()
-			elif e.position.x < half and finger == -1:
-				finger = e.index
-				origin = e.position
-			else:
-				jump()
-		elif e.index == finger:
-			finger = -1
-			stick = Vector2.ZERO
-	elif e is InputEventScreenDrag and e.index == finger:
-		stick = ((e.position - origin) / 90.0).limit_length(1.0)
-	elif e is InputEventKey and e.pressed and e.keycode == KEY_SPACE:
-		if over:
-			restart()
-		else:
-			jump()
-
-func finish(text: String) -> void:
-	over = true
-	finger = -1
-	stick = Vector2.ZERO
-	msg.text = text + "\nПодарков: %d из %d\nНажми на экран, чтобы играть снова" % [score, GOAL]
 
 func _process(delta: float) -> void:
-	if over:
+	if game_over:
 		return
-	left -= delta
-	safe -= delta
-	var dir := stick
-	if dir == Vector2.ZERO:
-		dir = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
-	player.position.x = clampf(player.position.x + dir.x * 7.0 * delta, -13, 13)
-	player.position.z = clampf(player.position.z + dir.y * 7.0 * delta, -13, 13)
-	if dir.length() > 0.1:
-		player.rotation.y = atan2(dir.x, dir.y)
-	vy -= 20.0 * delta
-	player.position.y = maxf(player.position.y + vy * delta, 0.0)
-	player.visible = safe <= 0.0 or int(safe * 10) % 2 == 0
-	cam.position = cam.position.lerp(player.position * Vector3(1, 0, 1) + Vector3(0, 9, 11), minf(delta * 5, 1))
-	gift.rotate_y(delta * 2)
-	if Vector2(player.position.x - gift.position.x, player.position.z - gift.position.z).length() < 1.2:
+
+	time_left = maxf(0.0, time_left - delta)
+	invulnerable = maxf(0.0, invulnerable - delta)
+	combo_timer = maxf(0.0, combo_timer - delta)
+	if combo_timer <= 0.0:
+		combo = 0
+
+	_read_movement()
+	_move_player(delta)
+	_update_camera(delta)
+	_update_gift(delta)
+	_update_snowballs(delta)
+	_update_hud()
+
+	if time_left <= 0.0:
+		_finish_round("Время вышло!")
+
+
+func _build_environment() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color(0.12, 0.24, 0.42)
+	sky_material.sky_horizon_color = Color(0.64, 0.78, 0.91)
+	sky_material.ground_bottom_color = Color(0.18, 0.25, 0.34)
+	sky_material.ground_horizon_color = Color(0.64, 0.78, 0.91)
+	sky.sky_material = sky_material
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.68, 0.79, 0.96)
+	env.ambient_light_energy = 0.85
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.66, 0.77, 0.88)
+	env.fog_density = 0.008
+	var world_env := WorldEnvironment.new()
+	world_env.environment = env
+	add_child(world_env)
+
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-48, -32, 0)
+	sun.light_color = Color(0.78, 0.87, 1.0)
+	sun.light_energy = 1.15
+	sun.shadow_enabled = true
+	add_child(sun)
+
+
+func _build_world() -> void:
+	# Broad snowy ground and a darker frozen lake.
+	_add_part(self, _box(Vector3(64, 1, 64)), Color(0.86, 0.92, 0.98), Vector3(0, -0.55, 0))
+	_build_mountains()
+	_build_forest()
+	_build_cabin(Vector3(-8.0, 0.0, -10.0))
+	_build_frozen_lake(Vector3(8.5, 0.025, 6.5))
+	_build_rocks_and_snowdrifts()
+	_build_lanterns()
+
+
+func _build_mountains() -> void:
+	for i in range(13):
+		var angle := TAU * float(i) / 13.0
+		var distance := randf_range(25.0, 31.0)
+		var height := randf_range(7.0, 13.0)
+		var mountain := _add_part(self, _cone(randf_range(5.0, 8.0), height), Color(0.48, 0.62, 0.76), Vector3(cos(angle) * distance, height * 0.5 - 0.1, sin(angle) * distance))
+		mountain.rotation.y = randf_range(0.0, TAU)
+		_add_part(self, _cone(randf_range(2.2, 3.8), height * 0.28), Color(0.91, 0.96, 1.0), mountain.position + Vector3(0, height * 0.36, 0))
+
+
+func _build_forest() -> void:
+	for i in range(105):
+		var angle := randf_range(0.0, TAU)
+		var radius := randf_range(17.0, 25.0)
+		var pos := Vector3(cos(angle) * radius, 0, sin(angle) * radius)
+		if pos.distance_to(Vector3(-8, 0, -10)) < 5.0:
+			continue
+		if Vector2(pos.x - 8.5, pos.z - 6.5).length() < 5.0:
+			continue
+		_build_pine(pos, randf_range(0.72, 1.45))
+
+
+func _build_pine(pos: Vector3, scale_factor: float) -> void:
+	var pine := Node3D.new()
+	pine.position = pos
+	pine.scale = Vector3.ONE * scale_factor
+	add_child(pine)
+	_add_part(pine, _cylinder(0.18, 0.25, 1.45), Color(0.28, 0.17, 0.11), Vector3(0, 0.72, 0))
+	for layer in range(3):
+		var radius := 1.35 - float(layer) * 0.24
+		var y := 1.45 + float(layer) * 0.88
+		_add_part(pine, _cone(radius, 1.95), Color(0.045, 0.22 + float(layer) * 0.025, 0.16), Vector3(0, y, 0))
+		_add_part(pine, _cone(radius * 0.88, 0.22), Color(0.91, 0.96, 1.0), Vector3(0, y + 0.88, 0))
+
+
+func _build_cabin(pos: Vector3) -> void:
+	var cabin := Node3D.new()
+	cabin.position = pos
+	add_child(cabin)
+	_add_part(cabin, _box(Vector3(5.0, 3.0, 4.2)), Color(0.31, 0.18, 0.12), Vector3(0, 1.5, 0))
+	_add_part(cabin, _box(Vector3(5.35, 0.18, 4.5)), Color(0.18, 0.11, 0.08), Vector3(0, 2.95, 0))
+	var roof := _add_part(cabin, _prism(Vector3(5.8, 1.8, 5.0)), Color(0.83, 0.9, 0.97), Vector3(0, 3.65, 0))
+	roof.rotation.z = PI
+	_add_part(cabin, _box(Vector3(1.0, 2.0, 0.12)), Color(0.12, 0.075, 0.05), Vector3(0, 1.0, 2.12))
+	for x in [-1.55, 1.55]:
+		_add_part(cabin, _box(Vector3(0.8, 0.8, 0.12)), Color(0.22, 0.65, 0.86), Vector3(x, 2.0, 2.12))
+		var window_light := OmniLight3D.new()
+		window_light.position = Vector3(x, 2.0, 2.6)
+		window_light.light_color = Color(1.0, 0.62, 0.28)
+		window_light.light_energy = 0.65
+		window_light.omni_range = 3.0
+		cabin.add_child(window_light)
+	var chimney := _add_part(cabin, _box(Vector3(0.65, 1.5, 0.65)), Color(0.34, 0.29, 0.27), Vector3(1.7, 4.0, -1.1))
+	_add_part(cabin, _cone(0.5, 0.3), Color(0.95, 0.98, 1.0), chimney.position + Vector3(0, 0.8, 0))
+	var lamp := OmniLight3D.new()
+	lamp.position = Vector3(0, 2.3, 2.8)
+	lamp.light_color = Color(1.0, 0.58, 0.22)
+	lamp.light_energy = 1.8
+	lamp.omni_range = 8.0
+	cabin.add_child(lamp)
+
+
+func _build_frozen_lake(pos: Vector3) -> void:
+	var ice_material := StandardMaterial3D.new()
+	ice_material.albedo_color = Color(0.34, 0.62, 0.78)
+	ice_material.metallic = 0.28
+	ice_material.roughness = 0.18
+	ice_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ice_material.albedo_color.a = 0.92
+	var ice := MeshInstance3D.new()
+	var disk := CylinderMesh.new()
+	disk.top_radius = 4.5
+	disk.bottom_radius = 4.5
+	disk.height = 0.09
+	ice.mesh = disk
+	ice.material_override = ice_material
+	ice.position = pos
+	add_child(ice)
+	for i in range(8):
+		var crack := _add_part(self, _box(Vector3(randf_range(0.7, 2.0), 0.018, 0.035)), Color(0.75, 0.9, 1.0), pos + Vector3(randf_range(-2.8, 2.8), 0.06, randf_range(-2.8, 2.8)))
+		crack.rotation.y = randf_range(0.0, TAU)
+
+
+func _build_rocks_and_snowdrifts() -> void:
+	for i in range(30):
+		var pos := Vector3(randf_range(-14, 14), 0, randf_range(-14, 14))
+		if pos.length() < 5.0 or pos.distance_to(Vector3(-8, 0, -10)) < 5.0:
+			continue
+		var rock := _add_part(self, _sphere(randf_range(0.35, 0.8)), Color(0.48, 0.57, 0.66), pos + Vector3(0, 0.25, 0))
+		rock.scale = Vector3(1.3, 0.7, 1.0)
+		_add_part(self, _sphere(0.48), Color(0.94, 0.97, 1.0), pos + Vector3(0, 0.55, 0))
+
+
+func _build_lanterns() -> void:
+	for pos in [Vector3(-3.5, 0, -5.0), Vector3(-11.5, 0, -5.0), Vector3(2.5, 0, -12.0)]:
+		_add_part(self, _cylinder(0.07, 0.09, 2.5), Color(0.12, 0.15, 0.2), pos + Vector3(0, 1.25, 0))
+		_add_part(self, _box(Vector3(0.45, 0.55, 0.45)), Color(0.16, 0.2, 0.26), pos + Vector3(0, 2.65, 0))
+		_add_part(self, _sphere(0.16), Color(1.0, 0.72, 0.34), pos + Vector3(0, 2.65, 0))
+		var glow := OmniLight3D.new()
+		glow.position = pos + Vector3(0, 2.65, 0)
+		glow.light_color = Color(1.0, 0.66, 0.32)
+		glow.light_energy = 1.0
+		glow.omni_range = 5.0
+		add_child(glow)
+
+
+func _build_player() -> void:
+	player = Node3D.new()
+	player.name = "SnowmanPlayer"
+	add_child(player)
+	player_visual = Node3D.new()
+	player.add_child(player_visual)
+
+	_add_part(player_visual, _sphere(0.62), Color(0.96, 0.98, 1.0), Vector3(0, 0.62, 0))
+	_add_part(player_visual, _sphere(0.43), Color(0.98, 0.99, 1.0), Vector3(0, 1.43, 0))
+	_add_part(player_visual, _sphere(0.31), Color(0.98, 0.99, 1.0), Vector3(0, 2.02, 0))
+	_add_part(player_visual, _cone(0.09, 0.42), Color(1.0, 0.42, 0.06), Vector3(0, 2.0, 0.42)).rotation_degrees.x = 90
+
+	for x in [-0.12, 0.12]:
+		_add_part(player_visual, _sphere(0.052), Color(0.025, 0.035, 0.05), Vector3(x, 2.12, 0.285))
+	for y in [0.42, 0.65, 0.88]:
+		_add_part(player_visual, _sphere(0.065), Color(0.08, 0.12, 0.18), Vector3(0, y, 0.59))
+
+	# Bright scarf, hat and twig arms give the snowman a readable silhouette.
+	_add_part(player_visual, _cylinder(0.43, 0.43, 0.16), Color(0.78, 0.08, 0.16), Vector3(0, 1.72, 0))
+	_add_part(player_visual, _box(Vector3(0.18, 0.62, 0.12)), Color(0.86, 0.12, 0.18), Vector3(0.22, 1.43, 0.39))
+	_add_part(player_visual, _cylinder(0.25, 0.25, 0.12), Color(0.08, 0.1, 0.15), Vector3(0, 2.37, 0))
+	_add_part(player_visual, _cylinder(0.17, 0.17, 0.48), Color(0.08, 0.1, 0.15), Vector3(0, 2.65, 0))
+	for side in [-1.0, 1.0]:
+		var arm := _add_part(player_visual, _cylinder(0.055, 0.07, 1.25), Color(0.32, 0.2, 0.12), Vector3(side * 0.73, 1.32, 0))
+		arm.rotation.z = side * -0.55
+		_add_part(player_visual, _sphere(0.075), Color(0.3, 0.18, 0.1), Vector3(side * 1.18, 1.66, 0))
+
+
+func _build_gift() -> void:
+	gift = Node3D.new()
+	add_child(gift)
+	_add_part(gift, _box(Vector3(0.9, 0.82, 0.9)), Color(0.82, 0.08, 0.14), Vector3.ZERO)
+	_add_part(gift, _box(Vector3(0.16, 0.9, 0.94)), Color(1.0, 0.82, 0.25), Vector3.ZERO)
+	_add_part(gift, _box(Vector3(0.94, 0.9, 0.16)), Color(1.0, 0.82, 0.25), Vector3.ZERO)
+	_add_part(gift, _torus(0.24, 0.055), Color(1.0, 0.82, 0.25), Vector3(0, 0.55, 0))
+	var glow := OmniLight3D.new()
+	glow.light_color = Color(1.0, 0.62, 0.18)
+	glow.light_energy = 0.9
+	glow.omni_range = 3.5
+	gift.add_child(glow)
+
+
+func _build_camera() -> void:
+	cam = Camera3D.new()
+	cam.current = true
+	cam.fov = 68.0
+	cam.position = Vector3(0, 8.5, 11.5)
+	add_child(cam)
+	cam.look_at(Vector3(0, 1.0, 0))
+
+
+func _build_snow() -> void:
+	snowflakes = CPUParticles3D.new()
+	snowflakes.mesh = _sphere(0.035)
+	snowflakes.amount = 650
+	snowflakes.lifetime = 8.0
+	snowflakes.preprocess = 8.0
+	snowflakes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	snowflakes.emission_box_extents = Vector3(24, 0.5, 24)
+	snowflakes.direction = Vector3(0.05, -1.0, 0.02)
+	snowflakes.spread = 12.0
+	snowflakes.gravity = Vector3(0, -0.15, 0)
+	snowflakes.initial_velocity_min = 0.7
+	snowflakes.initial_velocity_max = 1.8
+	snowflakes.position.y = 11
+	add_child(snowflakes)
+
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	hud = Label.new()
+	hud.position = Vector2(26, 22)
+	hud.add_theme_font_size_override("font_size", 27)
+	hud.add_theme_color_override("font_color", Color(1, 1, 1))
+	hud.add_theme_color_override("font_outline_color", Color(0.04, 0.09, 0.17))
+	hud.add_theme_constant_override("outline_size", 7)
+	layer.add_child(hud)
+
+	message = Label.new()
+	message.set_anchors_preset(Control.PRESET_FULL_RECT)
+	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	message.add_theme_font_size_override("font_size", 38)
+	message.add_theme_color_override("font_color", Color(1, 1, 1))
+	message.add_theme_color_override("font_outline_color", Color(0.03, 0.08, 0.16))
+	message.add_theme_constant_override("outline_size", 9)
+	layer.add_child(message)
+
+	var hint := Label.new()
+	hint.text = "СЛЕВА — ДВИЖЕНИЕ   •   СПРАВА — ПРЫЖОК   •   УДЕРЖИВАЙ ДЛЯ БЕГА"
+	hint.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	hint.position.y = -42
+	hint.size.y = 34
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_font_size_override("font_size", 15)
+	hint.add_theme_color_override("font_color", Color(0.88, 0.94, 1.0))
+	hint.add_theme_color_override("font_outline_color", Color(0.05, 0.1, 0.18))
+	hint.add_theme_constant_override("outline_size", 5)
+	layer.add_child(hint)
+
+
+func _restart_round() -> void:
+	score = 0
+	lives = 3
+	time_left = ROUND_TIME
+	vertical_speed = 0.0
+	invulnerable = 1.5
+	game_over = false
+	combo = 0
+	combo_timer = 0.0
+	player.position = Vector3(0, 0, 4)
+	player.visible = true
+	player_visual.position = Vector3.ZERO
+	cam.position = player.position + Vector3(0, 8.5, 11.5)
+	cam.look_at(player.position + Vector3(0, 1.0, 0))
+	for ball_node in balls:
+		ball_node.queue_free()
+	balls.clear()
+	ball_velocities.clear()
+	_spawn_snowball()
+	_place_gift()
+	message.text = ""
+
+
+func _place_gift() -> void:
+	var candidate := Vector3.ZERO
+	for attempt in range(30):
+		candidate = Vector3(randf_range(-12.0, 12.0), 0.95, randf_range(-12.0, 12.0))
+		if candidate.distance_to(player.position) > 6.0 and candidate.distance_to(Vector3(8.5, 0, 6.5)) > 5.0:
+			break
+	gift.position = candidate
+	gift_phase = randf_range(0.0, TAU)
+
+
+func _spawn_snowball() -> void:
+	var node := Node3D.new()
+	add_child(node)
+	_add_part(node, _sphere(0.68), Color(0.68, 0.81, 0.96), Vector3.ZERO)
+	_add_part(node, _sphere(0.19), Color(0.9, 0.96, 1.0), Vector3(0.0, 0.12, 0.48))
+	var start_x := 14.0 if randf() > 0.5 else -14.0
+	node.position = Vector3(start_x, 0.68, randf_range(-12.0, 12.0))
+	var direction := Vector3(-signf(start_x), 0, randf_range(-0.5, 0.5)).normalized()
+	var speed := 4.0 + float(score) * 0.22 + float(balls.size()) * 0.25
+	balls.append(node)
+	ball_velocities.append(direction * speed)
+
+
+func _read_movement() -> void:
+	var keyboard := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+	move_direction = touch_vector if touch_vector.length() > 0.08 else keyboard
+
+
+func _move_player(delta: float) -> void:
+	var speed := SPRINT_SPEED if Input.is_key_pressed(KEY_SHIFT) or Input.is_action_pressed("ui_accept") else PLAYER_SPEED
+	var target := Vector3(move_direction.x, 0, move_direction.y) * speed
+	player.position.x = clampf(player.position.x + target.x * delta, -ARENA, ARENA)
+	player.position.z = clampf(player.position.z + target.z * delta, -ARENA, ARENA)
+
+	if move_direction.length() > 0.08:
+		player.rotation.y = lerp_angle(player.rotation.y, atan2(move_direction.x, move_direction.y), minf(delta * 10.0, 1.0))
+		player_visual.position.y = 0.035 + absf(sin(Time.get_ticks_msec() * 0.012)) * 0.055 * move_direction.length()
+	else:
+		player_visual.position.y = lerpf(player_visual.position.y, 0.0, minf(delta * 8.0, 1.0))
+
+	vertical_speed -= 21.0 * delta
+	player.position.y = maxf(0.0, player.position.y + vertical_speed * delta)
+	if player.position.y <= 0.0:
+		vertical_speed = 0.0
+
+	if invulnerable > 0.0:
+		player.visible = int(invulnerable * 12.0) % 2 == 0
+	else:
+		player.visible = true
+
+
+func _update_camera(delta: float) -> void:
+	var desired := player.position + Vector3(0, 8.5, 11.5)
+	cam.position = cam.position.lerp(desired, minf(delta * 4.5, 1.0))
+	cam.look_at(player.position + Vector3(0, 1.0, 0))
+
+
+func _update_gift(delta: float) -> void:
+	gift_phase += delta * 2.2
+	gift.rotation.y += delta * 1.5
+	gift.position.y = 0.95 + sin(gift_phase) * 0.18
+	var distance := Vector2(player.position.x - gift.position.x, player.position.z - gift.position.z).length()
+	if distance < 1.35 and player.position.y < 1.25:
 		score += 1
+		combo += 1
+		combo_timer = 4.0
 		if score >= GOAL:
-			finish("Победа! С Новым годом!")
+			_finish_round("ПОБЕДА! Все подарки собраны!")
 		else:
-			move_gift()
-			if score % 3 == 0:
-				add_ball()
-	for b in balls:
-		var v: Vector3 = b.get_meta("v")
-		b.position += v * delta
-		if absf(b.position.x) > 14:
-			v.x = -signf(b.position.x) * absf(v.x)
-		if absf(b.position.z) > 14:
-			v.z = -signf(b.position.z) * absf(v.z)
-		b.set_meta("v", v)
-		if not over and safe <= 0.0 and player.position.y < 1.0 and Vector2(b.position.x - player.position.x, b.position.z - player.position.z).length() < 1.1:
+			_place_gift()
+			if score % 2 == 0:
+				_spawn_snowball()
+
+
+func _update_snowballs(delta: float) -> void:
+	for i in range(balls.size()):
+		var node := balls[i]
+		var velocity := ball_velocities[i]
+		node.position += velocity * delta
+		node.rotate_x(delta * 2.2)
+		node.rotate_z(delta * 1.4)
+		if absf(node.position.x) > 14.0:
+			velocity.x = -velocity.x
+		if absf(node.position.z) > 14.0:
+			velocity.z = -velocity.z
+		ball_velocities[i] = velocity
+
+		var distance := Vector2(node.position.x - player.position.x, node.position.z - player.position.z).length()
+		if invulnerable <= 0.0 and player.position.y < 0.85 and distance < 1.2:
 			lives -= 1
-			safe = 2.0
+			invulnerable = 2.0
+			combo = 0
+			combo_timer = 0.0
 			if lives <= 0:
-				finish("Снежки победили!")
-	if not over and left <= 0.0:
-		finish("Время вышло!")
-	hud.text = "Подарки: %d/%d   Жизни: %d   Время: %d" % [score, GOAL, lives, maxi(int(ceil(left)), 0)]
+				_finish_round("Снежки поймали тебя!")
+				return
+
+
+func _update_hud() -> void:
+	hud.text = "🎁 %d/%d     ♥ %d     ⏱ %d     Серия: %d" % [score, GOAL, lives, int(ceil(time_left)), combo]
+
+
+func _finish_round(title: String) -> void:
+	game_over = true
+	touch_id = -1
+	touch_vector = Vector2.ZERO
+	var result := "РЕЗУЛЬТАТ: %d / %d" % [score, GOAL]
+	var restart_text := "Коснись экрана или нажми ПРОБЕЛ, чтобы начать заново"
+	if score >= GOAL:
+		message.text = title + "\n" + result + "\n" + restart_text
+	else:
+		message.text = title + "\n" + result + "\nПопробуй ещё раз!\n" + restart_text
+
+
+func _input(event: InputEvent) -> void:
+	var screen_width := get_viewport().get_visible_rect().size.x
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			if game_over:
+				_restart_round()
+			elif event.position.x < screen_width * 0.5 and touch_id == -1:
+				touch_id = event.index
+				touch_origin = event.position
+			else:
+				_jump()
+		elif event.index == touch_id:
+			touch_id = -1
+			touch_vector = Vector2.ZERO
+	elif event is InputEventScreenDrag and event.index == touch_id:
+		touch_vector = ((event.position - touch_origin) / 85.0).limit_length(1.0)
+	elif event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_SPACE:
+			if game_over:
+				_restart_round()
+			else:
+				_jump()
+
+
+func _jump() -> void:
+	if player.position.y <= 0.02 and not game_over:
+		vertical_speed = 8.2
+
+
+func _add_part(parent: Node, mesh: Mesh, color: Color, pos: Vector3) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 0.82
+	instance.material_override = material
+	instance.position = pos
+	parent.add_child(instance)
+	return instance
+
+
+func _box(size: Vector3) -> BoxMesh:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	return mesh
+
+
+func _sphere(radius: float) -> SphereMesh:
+	var mesh := SphereMesh.new()
+	mesh.radius = radius
+	mesh.height = radius * 2.0
+	mesh.radial_segments = 16
+	mesh.rings = 8
+	return mesh
+
+
+func _cone(radius: float, height: float) -> CylinderMesh:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = 0.0
+	mesh.bottom_radius = radius
+	mesh.height = height
+	mesh.radial_segments = 10
+	return mesh
+
+
+func _cylinder(top_radius: float, bottom_radius: float, height: float) -> CylinderMesh:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = top_radius
+	mesh.bottom_radius = bottom_radius
+	mesh.height = height
+	mesh.radial_segments = 12
+	return mesh
+
+
+func _prism(size: Vector3) -> PrismMesh:
+	var mesh := PrismMesh.new()
+	mesh.size = size
+	return mesh
+
+
+func _torus(radius: float, ring_radius: float) -> TorusMesh:
+	var mesh := TorusMesh.new()
+	mesh.inner_radius = radius - ring_radius
+	mesh.outer_radius = radius + ring_radius
+	mesh.rings = 12
+	mesh.ring_segments = 8
+	return mesh
