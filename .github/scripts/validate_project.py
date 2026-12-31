@@ -13,6 +13,7 @@ REQUIRED_FILES = (
     "Assets/Scripts/SnowfallPlayerController.cs",
     "Assets/Scripts/SnowfallCameraFollow.cs",
     "Assets/Scripts/SnowfallCameraTouchLook.cs",
+    "Assets/Scripts/SnowfallWeatherController.cs",
     "Assets/Scripts/SnowfallMobileControls.cs",
     "Assets/Scripts/SnowfallProgress.cs",
     "Packages/manifest.json",

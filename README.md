@@ -6,12 +6,12 @@ A stylized third-person winter exploration game prototype for Android, built wit
 
 - Landscape Android orientation and a third-person winter explorer.
 - Snowy clearing, low-poly pine forest, distant mountains, frozen pond and a warm cabin.
-- Real-time snowfall particles.
+- Real-time snowfall particles with calm weather and changing snowstorms.
 - Five glowing, animated ice crystals to find.
 - Crystal progress is saved on the device. Collected crystals stay collected after restarting the game.
 - A lantern lights up when all five crystals have been found.
 - Procedural walk cycle for the character.
-- Mobile joystick, touch-drag camera look, jump button and pause menu.
+- Mobile joystick, touch-drag camera look, jump button, live weather status and pause menu.
 - Sound effects with a mute toggle.
 - Quality preset toggle, saved between launches.
 
@@ -55,9 +55,18 @@ Important: this repository contains the Unity source project and the APK build w
 - Added a license-free GitHub Actions preflight that checks required Unity files, project version, package JSON and C# delimiter structure before the Android build job starts.
 - Updated the workflow to run automatically on pushes to main and to report exactly which Unity secrets are missing.
 
+## Stage 5 — dynamic winter weather
+
+- Added a repeating calm-snowfall and snowstorm cycle.
+- Snowfall density and wind strength increase smoothly as a storm approaches.
+- Winter lighting, fog and distant visibility change with the weather.
+- A weather label in the HUD reports calm snow, building wind or a strong snowstorm.
+- Weather pauses and resumes together with the game pause menu.
+- Added a source-validation requirement for the weather controller.
+
 ## Project structure
 
-- Assets/Scripts/ — world generation, player, mobile controls and camera, collectibles, progress, audio and animation.
+- Assets/Scripts/ — world generation, player, mobile controls and camera, weather, collectibles, progress, audio and animation.
 - Assets/Editor/ — scene setup and Android build method.
 - Packages/manifest.json — Unity built-in module dependencies.
 - ProjectSettings/ProjectVersion.txt — pinned Unity Editor version.

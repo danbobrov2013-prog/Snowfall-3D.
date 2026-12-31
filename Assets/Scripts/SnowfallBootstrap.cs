@@ -11,6 +11,10 @@ public sealed class SnowfallBootstrap : MonoBehaviour
     private SnowfallPlayerController player;
     private SnowfallMobileControls mobileControls;
     private SnowfallCameraFollow cameraFollow;
+    private SnowfallWeatherController weatherController;
+    private Light winterSun;
+    private Text weatherText;
+    private float weatherLabelTimer;
     private ParticleSystem snowfall;
     private GameObject menuPanel;
     private GameObject hudPanel;
@@ -69,6 +73,16 @@ public sealed class SnowfallBootstrap : MonoBehaviour
         {
             snowfall.transform.position = player.transform.position + Vector3.up * 13f;
             UpdateCompass();
+
+            if (weatherText != null && weatherController != null)
+            {
+                weatherLabelTimer -= Time.deltaTime;
+                if (weatherLabelTimer <= 0f)
+                {
+                    weatherText.text = weatherController.StatusLabel;
+                    weatherLabelTimer = 0.5f;
+                }
+            }
         }
     }
 
@@ -108,6 +122,7 @@ public sealed class SnowfallBootstrap : MonoBehaviour
 
         GameObject lightObject = new GameObject("Winter Sun");
         Light sun = lightObject.AddComponent<Light>();
+        winterSun = sun;
         sun.type = LightType.Directional;
         sun.intensity = 1.15f;
         sun.color = new Color(0.82f, 0.91f, 1f);
@@ -126,6 +141,9 @@ public sealed class SnowfallBootstrap : MonoBehaviour
         CreateFrozenPond(new Vector3(-13f, 0.025f, 12f));
         CreateCrystals();
         CreateSnowfall();
+
+        weatherController = gameObject.AddComponent<SnowfallWeatherController>();
+        weatherController.Initialize(snowfall, winterSun, camera);
     }
 
     private void CreateDistantMountains()
@@ -319,10 +337,10 @@ public sealed class SnowfallBootstrap : MonoBehaviour
         main.startSpeed = new ParticleSystem.MinMaxCurve(0.8f, 1.8f);
         main.startSize = new ParticleSystem.MinMaxCurve(0.045f, 0.11f);
         main.startColor = new Color(1f, 1f, 1f, 0.9f);
-        main.maxParticles = 1100;
+        main.maxParticles = 1900;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
         ParticleSystem.EmissionModule emission = snowfall.emission;
-        emission.rateOverTime = 115f;
+        emission.rateOverTime = 120f;
         ParticleSystem.ShapeModule shape = snowfall.shape;
         shape.shapeType = ParticleSystemShapeType.Box;
         shape.scale = new Vector3(55f, 13f, 55f);
@@ -463,6 +481,9 @@ public sealed class SnowfallBootstrap : MonoBehaviour
         compassText = CreateLabel(hudPanel.transform, "КОМПАС", 23,
             new Color(0.86f, 0.96f, 1f), TextAnchor.MiddleCenter,
             new Vector2(0.5f, 1f), new Vector2(0f, -112f), new Vector2(620f, 58f), FontStyle.Bold);
+        weatherText = CreateLabel(hudPanel.transform, "ТИХИЙ СНЕГОПАД", 20,
+            new Color(0.85f, 0.94f, 1f), TextAnchor.MiddleRight,
+            new Vector2(1f, 1f), new Vector2(-330f, -155f), new Vector2(500f, 50f), FontStyle.Bold);
         crystalCountText = CreateLabel(hudPanel.transform, "КРИСТАЛЛЫ 0/5", 23,
             Color.white, TextAnchor.MiddleLeft, new Vector2(0f, 1f),
             new Vector2(45f, -75f), new Vector2(420f, 58f), FontStyle.Bold);
@@ -572,6 +593,7 @@ public sealed class SnowfallBootstrap : MonoBehaviour
         Time.timeScale = 0f;
         UpdatePauseLabels();
         pausePanel.SetActive(true);
+        if (weatherController != null) weatherController.SetRunning(false);
     }
 
     private void ResumeGame()
@@ -579,6 +601,7 @@ public sealed class SnowfallBootstrap : MonoBehaviour
         isPaused = false;
         Time.timeScale = 1f;
         if (pausePanel != null) pausePanel.SetActive(false);
+        if (weatherController != null) weatherController.SetRunning(true);
     }
 
     private void ToggleSound()
@@ -681,6 +704,7 @@ public sealed class SnowfallBootstrap : MonoBehaviour
         menuPanel.SetActive(false);
         hudPanel.SetActive(true);
         player.SetCanMove(true);
+        if (weatherController != null) weatherController.SetRunning(true);
         UpdateQuestLabel();
     }
 }
