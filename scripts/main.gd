@@ -342,7 +342,7 @@ func _build_hud() -> void:
 	hint.text = "ЛЕВАЯ СТОРОНА — ДВИЖЕНИЕ   •   СПРАВА — ОБЗОР   •   E — МАЯК"
 	hint.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	hint.position.y = -42
-	hint.size.y = 34
+	hint.custom_minimum_size.y = 34
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 15)
 	hint.add_theme_color_override("font_color", Color(0.88, 0.94, 1.0))
