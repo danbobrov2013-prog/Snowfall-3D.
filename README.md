@@ -11,7 +11,7 @@ A stylized third-person winter exploration game prototype for Android, built wit
 - Crystal progress is saved on the device. Collected crystals stay collected after restarting the game.
 - A lantern lights up when all five crystals have been found.
 - Procedural walk cycle for the character.
-- Mobile joystick, jump button and pause menu.
+- Mobile joystick, touch-drag camera look, jump button and pause menu.
 - Sound effects with a mute toggle.
 - Quality preset toggle, saved between launches.
 
@@ -35,7 +35,7 @@ One-time Unity Personal license setup is required for cloud builds. GameCI uses 
    - UNITY_EMAIL — the email for the Unity account.
    - UNITY_PASSWORD — the Unity account password.
 4. Open the repository Actions tab.
-5. Select Build Snowfall 3D Android APK, then press Run workflow.
+5. Select Build Snowfall 3D Android APK, then press Run workflow. The workflow also starts automatically when commits are pushed to main.
 6. When the workflow succeeds, open its run and download the Snowfall-3D-Android-APK artifact. The ZIP contains Snowfall3D.apk and its SHA-256 checksum.
 
 The workflow can also be started by pushing a version tag beginning with v. APK artifacts are retained by GitHub for 30 days.
@@ -49,13 +49,20 @@ Important: this repository contains the Unity source project and the APK build w
 - Toggleable sprint button for faster traversal on Android touchscreens.
 - Existing progress, pause, sound and graphics settings remain available.
 
+## Stage 4 — mobile camera and automated checks
+
+- Added right-side touch-drag camera control with vertical angle limits; the left joystick and right camera area can be used together.
+- Added a license-free GitHub Actions preflight that checks required Unity files, project version, package JSON and C# delimiter structure before the Android build job starts.
+- Updated the workflow to run automatically on pushes to main and to report exactly which Unity secrets are missing.
+
 ## Project structure
 
-- Assets/Scripts/ — world generation, player, mobile controls, collectibles, progress, audio and animation.
+- Assets/Scripts/ — world generation, player, mobile controls and camera, collectibles, progress, audio and animation.
 - Assets/Editor/ — scene setup and Android build method.
 - Packages/manifest.json — Unity built-in module dependencies.
 - ProjectSettings/ProjectVersion.txt — pinned Unity Editor version.
-- .github/workflows/ — automated Android APK build.
+- .github/workflows/ — project preflight and automated Android APK build.
+- .github/scripts/ — license-free source/configuration validation.
 
 ## Development roadmap
 
