@@ -329,6 +329,7 @@ func _build_hud() -> void:
 
 	message = Label.new()
 	message.set_anchors_preset(Control.PRESET_FULL_RECT)
+	message.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	message.add_theme_font_size_override("font_size", 38)
@@ -587,7 +588,7 @@ func _move_player(delta: float) -> void:
 func _update_camera(delta: float) -> void:
 	if camera_mode == 1:
 		var eye := player.position + Vector3(0, 1.72, 0)
-		var forward := Vector3(sin(player.rotation.y), camera_pitch, cos(player.rotation.y)).normalized()
+		var forward := Vector3(sin(camera_yaw), camera_pitch, cos(camera_yaw)).normalized()
 		cam.position = cam.position.lerp(eye, minf(delta * 12.0, 1.0))
 		cam.look_at(eye + forward * 12.0)
 		player_visual.visible = false
@@ -766,7 +767,16 @@ func _update_snowballs(delta: float) -> void:
 
 
 func _update_hud() -> void:
-	hud.text = "❄ КРИСТАЛЛЫ %d/6   ⚡ ЭНЕРГИЯ %d   МАЯКИ %d/3   СТРАЖ %d/4   ♥ %d   ⏱ %d" % [crystals_collected, crystal_energy, beacons_activated, guardian_hp, lives, int(ceil(time_left))]
+	hud.text = "❄ %d/6   ⚡ %d   МАЯКИ %d/3   СТРАЖ %d/4   ♥ %d   ⏱ %d" % [crystals_collected, crystal_energy, beacons_activated, guardian_hp, lives, int(ceil(time_left))]
+	if objective_hint:
+		if crystals_collected < CRYSTAL_GOAL:
+			objective_hint.text = "ЦЕЛЬ: СОБЕРИ КРИСТАЛЛЫ %d/6 — ИЩИ ГОЛУБОЕ СИЯНИЕ" % crystals_collected
+		elif beacons_activated < 3:
+			objective_hint.text = "ЦЕЛЬ: ЗАРЯДИ МАЯКИ %d/3 — ПО 2 КРИСТАЛЛА НА КАЖДЫЙ" % beacons_activated
+		elif guardian_hp > 0:
+			objective_hint.text = "ЦЕЛЬ: ПОБЕДИ ЛЕДЯНОГО СТРАЖА — ПОПАДАЙ СНЕЖКАМИ"
+		else:
+			objective_hint.text = "ВСЕ ЦЕЛИ ВЫПОЛНЕНЫ"
 	if interaction_button:
 		interaction_button.visible = game_state == "playing" and beacons_activated < 3
 
@@ -808,6 +818,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			camera_yaw -= event.relative.x * 0.006
 			camera_pitch = clampf(camera_pitch - event.relative.y * 0.003, -0.55, 0.25)
 	elif event is InputEventKey and event.pressed and not event.echo:
+		if game_state == "menu" and (event.keycode == KEY_SPACE or event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER):
+			_start_game()
+			return
 		if event.keycode == KEY_V:
 			_toggle_camera()
 		elif event.keycode == KEY_F:
