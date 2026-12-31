@@ -1,35 +1,55 @@
 # Snowfall 3D
 
-A stylized third-person winter exploration prototype for Android, built with Unity.
+A stylized third-person winter exploration game prototype for Android, built with Unity 2022.3.62f1.
 
-## Stage 1 — playable winter prototype
+## Current features
 
-- Landscape Android orientation.
-- Third-person snow explorer with keyboard support in the Unity Editor.
-- On-screen virtual joystick and jump button for touch devices.
-- Procedurally created snowy clearing, pine forest, distant mountains, frozen pond and a warm cabin.
-- Real-time falling snow particles.
-- Five glowing, rotating ice crystals to collect.
-- Cabin lantern lights up when all five crystals are collected.
-- Main menu and mobile HUD generated at runtime.
+- Landscape Android orientation and a third-person winter explorer.
+- Snowy clearing, low-poly pine forest, distant mountains, frozen pond and a warm cabin.
+- Real-time snowfall particles.
+- Five glowing, animated ice crystals to find.
+- Crystal progress is saved on the device. Collected crystals stay collected after restarting the game.
+- A lantern lights up when all five crystals have been found.
+- Procedural walk cycle for the character.
+- Mobile joystick, jump button and pause menu.
+- Sound effects with a mute toggle.
+- Quality preset toggle, saved between launches.
 
-## Open the project
+## Open the Unity project
 
-1. Install Unity Hub and Unity Editor version 2022.3.62f1 with the Android Build Support module.
+1. Install Unity Hub and Unity Editor 2022.3.62f1 with Android Build Support (SDK, NDK and OpenJDK).
 2. Open this repository as a Unity project.
-3. On first Editor load, the setup script creates the Main scene, adds it to Build Settings and configures landscape Android settings.
-4. Press Play to test with WASD / arrow keys and Space.
-5. To create an Android package, switch the active build target to Android and use Build Settings.
+3. On first Editor load, the setup script generates the Main scene, enables it in Build Settings and configures Android landscape settings.
+4. Press Play to test with WASD / arrow keys and Space, or build to an Android device.
 
-The repository contains the Unity source project, not a prebuilt APK. A Unity Editor installation with Android Build Support is required to compile an APK/AAB.
+## Build and download an APK from GitHub
+
+The repository includes the Android APK build workflow. It builds an ARM64 Android APK and uploads it as a downloadable GitHub Actions artifact.
+
+One-time Unity Personal license setup is required for cloud builds. GameCI uses a Unity license file and the associated account credentials. Do not put these values into source files or commit them to the repository.
+
+1. Activate Unity Personal in Unity Hub and obtain the Unity license ULF file.
+2. Open this repository on GitHub, then go to Settings, Secrets and variables, Actions.
+3. Add these repository secrets:
+   - UNITY_LICENSE — the full contents of your ULF license file.
+   - UNITY_EMAIL — the email for the Unity account.
+   - UNITY_PASSWORD — the Unity account password.
+4. Open the repository Actions tab.
+5. Select Build Snowfall 3D Android APK, then press Run workflow.
+6. When the workflow succeeds, open its run and download the Snowfall-3D-Android-APK artifact. The ZIP contains Snowfall3D.apk and its SHA-256 checksum.
+
+The workflow can also be started by pushing a version tag beginning with v. APK artifacts are retained by GitHub for 30 days.
+
+Important: this repository contains the Unity source project and the APK build workflow, not a prebuilt APK. The APK only becomes downloadable after a successful GitHub Actions run with valid Unity secrets. This project has not yet been compiled or device-tested.
 
 ## Project structure
 
-- Assets/Scripts — runtime world, player, camera and touch controls.
-- Assets/Editor — first-open project and scene setup.
-- Packages/manifest.json — built-in Unity module dependencies.
-- ProjectSettings — Unity editor version.
+- Assets/Scripts/ — world generation, player, mobile controls, collectibles, progress, audio and animation.
+- Assets/Editor/ — scene setup and Android build method.
+- Packages/manifest.json — Unity built-in module dependencies.
+- ProjectSettings/ProjectVersion.txt — pinned Unity Editor version.
+- .github/workflows/ — automated Android APK build.
 
-## Next development stage
+## Development roadmap
 
-Next: add sound design, character animation, a larger explorable map, settings and graphics presets, then profile performance on a real Android device.
+Next stages: add improved character and environment assets, ambient winter audio, interactive cabin details, more objectives, and performance testing on a real Android device.
