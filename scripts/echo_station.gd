@@ -18,6 +18,9 @@ const ECHO_COOLDOWN := 1.25
 const PLAYER_SPEED := 5.4
 const PLAYER_SPRINT := 7.6
 const GRAVITY := 22.0
+const BOSS_HOME_POSITION := Vector3(0.0, 2.15, -45.0)
+const BOSS_ARENA_SPAWN := Vector3(0.0, 0.95, -35.7)
+const CORE_CONSOLE_POSITION := Vector3(0.0, 0.0, -57.2)
 
 var game_state := "menu"
 var player: CharacterBody3D
@@ -32,6 +35,17 @@ var archive_shards: Array[Node3D] = []
 var archive_collected: Array[bool] = [false, false, false]
 var headlamp: SpotLight3D
 var flashlight_button: Button
+var boss: Node3D
+var boss_core: MeshInstance3D
+var boss_wave: MeshInstance3D
+var reactor_console: Node3D
+var boss_active := false
+var boss_defeated := false
+var boss_health := 3
+var boss_vulnerability_timer := 0.0
+var boss_attack_timer := 4.2
+var boss_warning_shown := false
+var boss_wave_timer := 0.0
 var drones: Array[Node3D] = []
 var drone_phase: Array[float] = []
 var drone_z: Array[float] = [8.5, -6.5, -20.5]
@@ -39,7 +53,8 @@ var checkpoints: Array[Vector3] = [
 	Vector3(0, 0.95, 20),
 	Vector3(0, 0.95, 3.2),
 	Vector3(0, 0.95, -10.8),
-	Vector3(0, 0.95, -24.5)
+	Vector3(0, 0.95, -24.5),
+	Vector3(0, 0.95, -35.7)
 ]
 var checkpoint_index := 0
 var exit_position := Vector3(0, 0.95, -28.5)
@@ -112,6 +127,7 @@ func _process(delta: float) -> void:
 		echo_ring.visible = false
 
 	_update_drones(delta)
+	_update_boss(delta)
 	_update_hud()
 
 
@@ -226,6 +242,78 @@ func _build_station() -> void:
 		for side in [-1.0, 1.0]:
 			_add_box(self, Vector3(0.28, 1.0, 0.42), Vector3(side * 5.65, 0.55, z), Color(0.16, 0.21, 0.23))
 			_add_box(self, Vector3(0.08, 0.48, 0.1), Vector3(side * 5.48, 0.55, z), Color(0.95, 0.48, 0.12), true)
+
+	_build_reactor_arena()
+
+
+func _build_reactor_arena() -> void:
+	# A separate final chamber beyond the elevator bulkhead.
+	_add_solid_box(self, Vector3(18.0, 0.5, 29.0), Vector3(0, -0.25, -46.8), Color(0.055, 0.085, 0.11), 0.65)
+	_add_solid_box(self, Vector3(0.5, 5.8, 29.0), Vector3(-9.25, 2.9, -46.8), Color(0.10, 0.15, 0.19), 0.7)
+	_add_solid_box(self, Vector3(0.5, 5.8, 29.0), Vector3(9.25, 2.9, -46.8), Color(0.10, 0.15, 0.19), 0.7)
+	_add_solid_box(self, Vector3(18.0, 5.8, 0.5), Vector3(0, 2.9, -61.4), Color(0.10, 0.15, 0.19), 0.7)
+	_add_solid_box(self, Vector3(18.0, 5.8, 0.5), Vector3(0, 2.9, -32.2), Color(0.10, 0.15, 0.19), 0.7)
+	_add_box(self, Vector3(18.0, 0.25, 29.0), Vector3(0, 5.65, -46.8), Color(0.025, 0.045, 0.065))
+
+	for z in [-35.0, -40.0, -45.0, -50.0, -55.0, -59.0]:
+		_add_box(self, Vector3(17.2, 0.045, 0.11), Vector3(0, 0.025, z), Color(0.03, 0.52, 0.66), true)
+		_add_box(self, Vector3(0.10, 5.1, 0.12), Vector3(-8.75, 2.7, z), Color(0.02, 0.24, 0.34), true)
+		_add_box(self, Vector3(0.10, 5.1, 0.12), Vector3(8.75, 2.7, z), Color(0.02, 0.24, 0.34), true)
+
+	for x in [-6.6, 6.6]:
+		for z in [-39.0, -54.0]:
+			_add_solid_box(self, Vector3(0.9, 4.5, 0.9), Vector3(x, 2.25, z), Color(0.12, 0.19, 0.22), 0.75)
+			_add_box(self, Vector3(0.98, 0.14, 0.98), Vector3(x, 4.45, z), Color(0.04, 0.64, 0.78), true)
+			_add_point_light(self, Vector3(x, 3.6, z), Color(0.04, 0.54, 0.72), 0.8, 4.0)
+
+	_add_cylinder(self, 0.20, 0.20, 24.0, Vector3(-7.8, 4.9, -46.8), Color(0.20, 0.29, 0.34), Vector3(PI * 0.5, 0, 0))
+	_add_cylinder(self, 0.20, 0.20, 24.0, Vector3(7.8, 4.9, -46.8), Color(0.20, 0.29, 0.34), Vector3(PI * 0.5, 0, 0))
+	_add_point_light(self, Vector3(0, 4.8, -46.8), Color(0.04, 0.62, 0.82), 2.2, 18.0)
+	_add_point_light(self, Vector3(0, 1.0, -58.0), Color(1.0, 0.22, 0.08), 1.6, 7.0)
+
+	boss = Node3D.new()
+	boss.name = "WARDEN_13"
+	boss.position = BOSS_HOME_POSITION
+	_add_sphere(boss, 1.2, Vector3.ZERO, Color(0.055, 0.09, 0.13))
+	boss_core = _add_sphere(boss, 0.43, Vector3(0, 0, 1.0), Color(0.95, 0.20, 0.08), true)
+	var armor_ring := MeshInstance3D.new()
+	var ring_mesh := TorusMesh.new()
+	ring_mesh.inner_radius = 1.12
+	ring_mesh.outer_radius = 1.28
+	ring_mesh.rings = 24
+	ring_mesh.ring_segments = 10
+	armor_ring.mesh = ring_mesh
+	armor_ring.rotation.x = PI * 0.5
+	armor_ring.material_override = _material(Color(0.04, 0.48, 0.66), true)
+	boss.add_child(armor_ring)
+	for arm_sign in [-1.0, 1.0]:
+		_add_cylinder(boss, 0.10, 0.18, 1.45, Vector3(arm_sign * 1.15, 0.0, 0.0), Color(0.18, 0.28, 0.34), Vector3(0, 0, arm_sign * 0.52))
+	_add_point_light(boss, Vector3(0, 0, 1.0), Color(1.0, 0.16, 0.06), 1.4, 4.8)
+	add_child(boss)
+	boss.visible = false
+
+	boss_wave = MeshInstance3D.new()
+	boss_wave.name = "GuardianShockwave"
+	var wave_mesh := TorusMesh.new()
+	wave_mesh.inner_radius = 1.0
+	wave_mesh.outer_radius = 1.25
+	wave_mesh.rings = 28
+	wave_mesh.ring_segments = 10
+	boss_wave.mesh = wave_mesh
+	boss_wave.material_override = _material(Color(1.0, 0.22, 0.08, 0.7), true)
+	boss_wave.transparency = 0.35
+	boss_wave.visible = false
+	add_child(boss_wave)
+
+	reactor_console = Node3D.new()
+	reactor_console.name = "ReactorShutdownConsole"
+	reactor_console.position = CORE_CONSOLE_POSITION
+	_add_solid_box(reactor_console, Vector3(2.2, 0.38, 1.1), Vector3(0, 0.2, 0.0), Color(0.10, 0.15, 0.18), 0.8)
+	_add_box(reactor_console, Vector3(1.8, 1.6, 0.16), Vector3(0, 1.15, 0.38), Color(0.025, 0.08, 0.1))
+	_add_box(reactor_console, Vector3(1.35, 0.95, 0.07), Vector3(0, 1.15, 0.28), Color(0.08, 0.78, 0.9), true)
+	_add_point_light(reactor_console, Vector3(0, 1.4, 1.0), Color(0.04, 0.72, 0.92), 1.5, 5.5)
+	add_child(reactor_console)
+	reactor_console.visible = false
 
 
 func _build_terminal(index: int) -> void:
@@ -438,7 +526,7 @@ func _build_interface() -> void:
 	menu.add_child(subtitle)
 
 	var story := Label.new()
-	story.text = "ГЛУБИНА 1300 М • СВЯЗЬ ПОТЕРЯНА\nНайди три кода. Открой центральный лифт.\nИмпульс ЭХО проявляет коды и три фрагмента памяти."
+	story.text = "ГЛУБИНА 1300 М • СВЯЗЬ ПОТЕРЯНА\nНайди три кода, проберись в реакторное ядро и останови Стража 13.\nСобери архив, чтобы раскрыть скрытую концовку."
 	story.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	story.add_theme_font_size_override("font_size", 18)
 	story.add_theme_color_override("font_color", Color(0.63, 0.77, 0.86))
@@ -452,7 +540,7 @@ func _build_interface() -> void:
 	menu.add_child(start)
 
 	var controls := Label.new()
-	controls.text = "WASD — движение   •   Q — ЭХО   •   E — терминал\nНа телефоне: левая сторона — ходьба, правая — обзор"
+	controls.text = "WASD — движение • Q — ЭХО • E — действие • F — фонарь\nНа телефоне: левая сторона — ходьба, правая — обзор"
 	controls.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	controls.add_theme_font_size_override("font_size", 14)
 	controls.add_theme_color_override("font_color", Color(0.46, 0.6, 0.68))
@@ -534,6 +622,18 @@ func _reset_world() -> void:
 	terminal_solved = [false, false, false]
 	archive_collected = [false, false, false]
 	exit_unlocked = false
+	boss_active = false
+	boss_defeated = false
+	boss_health = 3
+	boss_vulnerability_timer = 0.0
+	boss_attack_timer = 4.2
+	boss_warning_shown = false
+	boss_wave_timer = 0.0
+	boss.visible = false
+	boss.position = BOSS_HOME_POSITION
+	boss_wave.visible = false
+	reactor_console.visible = false
+	boss_core.material_override = _material(Color(0.95, 0.20, 0.08), true)
 	checkpoint_index = 0
 	active_terminal_index = -1
 	entered_sequence.clear()
@@ -629,12 +729,27 @@ func _pulse_echo() -> void:
 		return
 	echo_cooldown = ECHO_COOLDOWN
 	echo_timer = ECHO_DURATION
+	if boss_active:
+		boss_vulnerability_timer = 3.0
+		_set_boss_vulnerable(true)
 	echo_ring.global_position = player.global_position + Vector3(0, -0.72, 0)
 	echo_ring.scale = Vector3.ONE * 0.12
 	echo_ring_timer = 0.72
 	echo_ring.visible = true
 	_set_echo_visibility(true)
-	_set_message("ЭХО • СКРЫТАЯ СТРУКТУРА ОБНАРУЖЕНА", 1.6)
+	if boss_active:
+		_set_message("ЭХО • СЛАБОЕ МЕСТО СТРАЖА ОТКРЫТО", 1.6)
+	else:
+		_set_message("ЭХО • СКРЫТАЯ СТРУКТУРА ОБНАРУЖЕНА", 1.6)
+
+
+func _set_boss_vulnerable(value: bool) -> void:
+	if not is_instance_valid(boss_core):
+		return
+	if value:
+		boss_core.material_override = _material(Color(0.08, 0.92, 1.0), true)
+	else:
+		boss_core.material_override = _material(Color(0.95, 0.20, 0.08), true)
 
 
 func _set_echo_visibility(value: bool) -> void:
@@ -732,6 +847,12 @@ func _cancel_puzzle() -> void:
 func _try_interact() -> void:
 	if game_state != "playing":
 		return
+	if boss_active:
+		_try_hit_boss()
+		return
+	if boss_defeated:
+		_interact_reactor_console()
+		return
 	for i in range(archive_shards.size()):
 		if archive_collected[i] or not archive_shards[i].visible:
 			continue
@@ -764,14 +885,143 @@ func _interact_exit() -> void:
 	if Vector2(delta.x, delta.z).length() > 4.2:
 		_set_message("ПОДОЙДИ К ЛИФТУ", 1.2)
 		return
+	_enter_reactor_arena()
+
+
+func _enter_reactor_arena() -> void:
+	boss_active = true
+	boss_defeated = false
+	boss_health = 3
+	boss_vulnerability_timer = 0.0
+	boss_attack_timer = 4.2
+	boss_warning_shown = false
+	boss_wave_timer = 0.0
+	boss.position = BOSS_HOME_POSITION
+	boss.visible = true
+	boss_wave.visible = false
+	reactor_console.visible = false
+	_set_boss_vulnerable(false)
+	checkpoint_index = 4
+	player.global_position = BOSS_ARENA_SPAWN
+	player.velocity = Vector3.ZERO
+	camera_yaw = 0.0
+	camera_pitch = -0.08
+	camera.rotation = Vector3(camera_pitch, camera_yaw, 0)
+	echo_timer = 0.0
+	_set_echo_visibility(false)
+	_set_message("РЕАКТОРНОЕ ЯДРО • СТРАЖ 13 АКТИВЕН\nИСПОЛЬЗУЙ ЭХО, ЧТОБЫ ОТКРЫТЬ ЕГО ЯДРО", 3.0)
+	_update_hud()
+
+
+func _try_hit_boss() -> void:
+	if not boss_active:
+		return
+	var delta := player.global_position - boss.global_position
+	if Vector2(delta.x, delta.z).length() > 4.2:
+		_set_message("ПОДОЙДИ БЛИЖЕ К СТРАЖУ", 1.2)
+		return
+	if boss_vulnerability_timer <= 0.0:
+		_set_message("БРОНЯ ЗАКРЫТА • СНАЧАЛА ИМПУЛЬС ЭХО", 1.6)
+		return
+	boss_health = maxi(0, boss_health - 1)
+	boss_vulnerability_timer = 0.0
+	_set_boss_vulnerable(false)
+	if boss_health <= 0:
+		_defeat_boss()
+	else:
+		boss_attack_timer = 2.4
+		boss_warning_shown = false
+		_set_message("ЯДРО СТРАЖА ПОВРЕЖДЕНО • ОСТАЛОСЬ %d/3" % boss_health, 2.0)
+	_update_hud()
+
+
+func _defeat_boss() -> void:
+	boss_active = false
+	boss_defeated = true
+	boss.visible = false
+	boss_wave.visible = false
+	boss_vulnerability_timer = 0.0
+	reactor_console.visible = true
+	_set_message("СТРАЖ 13 ОТКЛЮЧЁН • ДОБЕРИСЬ ДО КОНСОЛИ ЯДРА", 2.8)
+	_update_hud()
+
+
+func _interact_reactor_console() -> void:
+	if not boss_defeated:
+		return
+	var delta := player.global_position - reactor_console.global_position
+	if Vector2(delta.x, delta.z).length() > 3.8:
+		_set_message("ДОБЕРИСЬ ДО КОНСОЛИ • ОСТАНОВИ РЕАКТОР", 1.6)
+		return
+	_finish_mission()
+
+
+func _finish_mission() -> void:
 	game_state = "won"
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if _count_archive_fragments() >= 3:
-		message_label.text = "ПАМЯТЬ ВОССТАНОВЛЕНА\nСТАНЦИЯ 13 • СКРЫТАЯ КОНЦОВКА\nТАЙНА ЯДРА РАСКРЫТА\n\nКоснись экрана или нажми Enter для повтора"
+		message_label.text = "ПАМЯТЬ ВОССТАНОВЛЕНА\nСТРАЖ 13 ПОВЕРЖЕН\nСКРЫТАЯ КОНЦОВКА • РЕАКТОР ОСТАНОВЛЕН\n\nКоснись экрана или нажми Enter для повтора"
 	else:
-		message_label.text = "СВЯЗЬ ВОССТАНОВЛЕНА\nСТАНЦИЯ 13 • МИССИЯ ВЫПОЛНЕНА\n\nКоснись экрана или нажми Enter, чтобы сыграть снова"
+		message_label.text = "РЕАКТОР ОСТАНОВЛЕН\nСТРАЖ 13 ПОВЕРЖЕН\nСТАНЦИЯ 13 • МИССИЯ ВЫПОЛНЕНА\n\nКоснись экрана или нажми Enter для повтора"
 	message_label.visible = true
 	interact_button.text = "РЕСТАРТ"
+
+
+func _trigger_boss_attack() -> void:
+	if game_state != "playing" or not boss_active or drone_hit_cooldown > 0.0:
+		return
+	drone_hit_cooldown = 1.5
+	signal_integrity = maxi(0, signal_integrity - 1)
+	player.global_position = checkpoints[checkpoint_index]
+	player.velocity = Vector3.ZERO
+	if signal_integrity <= 0:
+		game_state = "lost"
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		message_label.text = "СИГНАЛ ПОТЕРЯН\nСТРАЖ 13 РАЗРУШИЛ ТВОЮ СИНХРОНИЗАЦИЮ\nНажми Enter, чтобы начать заново"
+		message_label.visible = true
+	else:
+		_set_message("ЭНЕРГОИМПУЛЬС СТРАЖА • СИГНАЛ %d/3\nОТСТУПИ ОТ ВОЛНЫ И ПЕРЕГРУЗИ ЕГО ЯДРО", 2.2)
+	_update_hud()
+
+
+func _update_boss(delta: float) -> void:
+	if not boss_active:
+		return
+	var boss_position := boss.position
+	boss_position.x = sin(elapsed_time * 0.78) * 2.1
+	boss_position.y = 2.15 + sin(elapsed_time * 1.65) * 0.22
+	boss.position = boss_position
+	boss.rotation.y = sin(elapsed_time * 0.9) * 0.22
+
+	if boss_vulnerability_timer > 0.0:
+		boss_vulnerability_timer = maxf(0.0, boss_vulnerability_timer - delta)
+		if boss_vulnerability_timer <= 0.0:
+			_set_boss_vulnerable(false)
+
+	boss_attack_timer -= delta
+	if boss_attack_timer <= 1.0 and not boss_warning_shown:
+		boss_warning_shown = true
+		_set_message("СТРАЖ ЗАРЯЖАЕТ ИМПУЛЬС • УКЛОНИСЬ", 1.0)
+	if boss_attack_timer <= 0.0:
+		boss_attack_timer = 4.6
+		boss_warning_shown = false
+		boss_wave_timer = 0.85
+		boss_wave.global_position = Vector3(boss.global_position.x, 0.08, boss.global_position.z)
+		var player_delta := player.global_position - boss.global_position
+		if Vector2(player_delta.x, player_delta.z).length() <= 5.2:
+			_trigger_boss_attack()
+		else:
+			_set_message("ИМПУЛЬС СТРАЖА ПРОМАХНУЛСЯ", 1.0)
+
+	if boss_wave_timer > 0.0:
+		boss_wave_timer = maxf(0.0, boss_wave_timer - delta)
+		var progress := 1.0 - boss_wave_timer / 0.85
+		var wave_scale := lerpf(0.12, 5.8, progress)
+		boss_wave.scale = Vector3.ONE * wave_scale
+		boss_wave.transparency = clampf(progress, 0.0, 1.0)
+		boss_wave.visible = true
+	else:
+		boss_wave.visible = false
 
 
 func _register_drone_hit() -> void:
@@ -818,11 +1068,20 @@ func _update_drones(delta: float) -> void:
 func _update_hud() -> void:
 	if not is_instance_valid(hud_label):
 		return
-	hud_label.text = "СТАНЦИЯ 13   •   СЕКТОРЫ %d/3   •   СИГНАЛ %d/3   •   АРХИВ %d/3" % [terminals_completed, signal_integrity, _count_archive_fragments()]
-	if exit_unlocked:
+	var boss_status := "СТРАЖ %d/3" % boss_health if boss_active else ""
+	hud_label.text = "СТАНЦИЯ 13   •   СЕКТОРЫ %d/3   •   СИГНАЛ %d/3   •   АРХИВ %d/3   %s" % [terminals_completed, signal_integrity, _count_archive_fragments(), boss_status]
+	if boss_active:
+		objective_label.text = "ЦЕЛЬ: ЭХО ОТКРОЕТ ЯДРО СТРАЖА • E — УДАР • УКЛОНЯЙСЯ ОТ ВОЛНЫ"
+		interact_button.text = "УДАР • E"
+	elif boss_defeated:
+		objective_label.text = "ЦЕЛЬ: ДОБЕРИСЬ ДО КОНСОЛИ ЯДРА И ОСТАНОВИ РЕАКТОР"
+		interact_button.text = "КОНСОЛЬ • E"
+	elif exit_unlocked:
 		objective_label.text = "ЦЕЛЬ: ДОБЕРИСЬ ДО ЦЕНТРАЛЬНОГО ЛИФТА"
+		interact_button.text = "ЛИФТ • E"
 	elif terminals_completed < 3:
 		objective_label.text = "ЦЕЛЬ: НАЙДИ ТЕРМИНАЛ %d/3 • ИСПОЛЬЗУЙ ИМПУЛЬС ЭХО" % (terminals_completed + 1)
+		interact_button.text = "ТЕРМИНАЛ • E"
 	if echo_cooldown > 0.0:
 		echo_button.disabled = true
 		echo_button.text = "ЭХО %.1f" % echo_cooldown
