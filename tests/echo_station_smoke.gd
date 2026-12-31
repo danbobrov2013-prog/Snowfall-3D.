@@ -67,6 +67,10 @@ func _run_tests() -> void:
 	if not _check(game.call("_count_archive_fragments") == 3, "all archive fragments unlock the hidden route"):
 		return
 
+	# Let the last pulse expire before checking the terminal lock.
+	game.set("echo_timer", 0.0)
+	game.call("_set_echo_visibility", false)
+
 	# A terminal cannot be used without a fresh echo scan.
 	game.get("player").global_position = game.get("terminals")[0].global_position
 	game.call("_begin_terminal", 0)
