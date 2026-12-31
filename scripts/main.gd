@@ -485,8 +485,10 @@ func _update_snowballs(delta: float) -> void:
 		node.rotate_z(delta * 1.4)
 		if absf(node.position.x) > 14.0:
 			velocity.x = -velocity.x
+			node.position.x = clampf(node.position.x, -14.0, 14.0)
 		if absf(node.position.z) > 14.0:
 			velocity.z = -velocity.z
+			node.position.z = clampf(node.position.z, -14.0, 14.0)
 		ball_velocities[i] = velocity
 
 		var distance := Vector2(node.position.x - player.position.x, node.position.z - player.position.z).length()
