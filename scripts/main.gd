@@ -3,8 +3,10 @@ extends Node3D
 # Snowfall 3D — Winter Update 1
 # Godot 4.3+, mobile-friendly procedural 3D scene.
 
-const GOAL := 10
-const ROUND_TIME := 120.0
+const CRYSTAL_GOAL := 6
+const BEACON_COST := 2
+const GUARDIAN_MAX_HP := 4
+const ROUND_TIME := 240.0
 const ARENA := 15.0
 const PLAYER_SPEED := 7.2
 const SPRINT_SPEED := 10.0
@@ -44,6 +46,23 @@ var projectile_velocities: Array[Vector3] = []
 var crystals_broken := 0
 var throw_cooldown := 0.0
 var camera_button: Button
+var pause_button: Button
+var interaction_button: Button
+var menu_overlay: ColorRect
+var objective_hint: Label
+var beacons: Array[Node3D] = []
+var beacon_active: Array[bool] = []
+var beacon_lights: Array[OmniLight3D] = []
+var guardian: Node3D
+var guardian_home := Vector3(0, 0, -12)
+var guardian_hp := GUARDIAN_MAX_HP
+var guardian_stun_timer := 0.0
+var guardian_attack_cooldown := 0.0
+var guardian_patrol_phase := 0.0
+var crystals_collected := 0
+var crystal_energy := 0
+var beacons_activated := 0
+var game_state := "menu"
 
 
 func _ready() -> void:
@@ -51,31 +70,31 @@ func _ready() -> void:
 	_build_environment()
 	_build_world()
 	_build_player()
-	_build_gift()
-	_build_crystals()
+	_build_beacons()
+	_build_guardian()
 	_build_camera()
 	_build_snow()
 	_build_hud()
-	_restart_round()
+	_restart_round(false)
 
 
 func _process(delta: float) -> void:
-	if game_over:
+	if game_state != "playing":
 		return
 
 	time_left = maxf(0.0, time_left - delta)
 	invulnerable = maxf(0.0, invulnerable - delta)
-	combo_timer = maxf(0.0, combo_timer - delta)
-	if combo_timer <= 0.0:
-		combo = 0
+	guardian_stun_timer = maxf(0.0, guardian_stun_timer - delta)
+	guardian_attack_cooldown = maxf(0.0, guardian_attack_cooldown - delta)
+	throw_cooldown = maxf(0.0, throw_cooldown - delta)
 
 	_read_movement()
 	_move_player(delta)
 	_update_camera(delta)
-	_update_gift(delta)
+	_update_crystals(delta)
+	_update_guardian(delta)
 	_update_snowballs(delta)
 	_update_projectiles(delta)
-	throw_cooldown = maxf(0.0, throw_cooldown - delta)
 	_update_hud()
 
 	if time_left <= 0.0:
@@ -319,7 +338,7 @@ func _build_hud() -> void:
 	layer.add_child(message)
 
 	var hint := Label.new()
-	hint.text = "СЛЕВА — ДВИЖЕНИЕ   •   СПРАВА — ПРЫЖОК   •   УДЕРЖИВАЙ ДЛЯ БЕГА"
+	hint.text = "ЛЕВАЯ СТОРОНА — ДВИЖЕНИЕ   •   СПРАВА — ОБЗОР   •   E — МАЯК"
 	hint.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	hint.position.y = -42
 	hint.size.y = 34
@@ -329,6 +348,7 @@ func _build_hud() -> void:
 	hint.add_theme_color_override("font_outline_color", Color(0.05, 0.1, 0.18))
 	hint.add_theme_constant_override("outline_size", 5)
 	layer.add_child(hint)
+	objective_hint = hint
 
 	camera_button = Button.new()
 	camera_button.text = "КАМЕРА: 3 ЛИЦО"
@@ -357,39 +377,159 @@ func _build_hud() -> void:
 	jump_button.pressed.connect(_jump)
 	layer.add_child(jump_button)
 
+	interaction_button = Button.new()
+	interaction_button.text = "АКТИВИРОВАТЬ"
+	interaction_button.position = Vector2(-190, -232)
+	interaction_button.size = Vector2(165, 64)
+	interaction_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	interaction_button.add_theme_font_size_override("font_size", 16)
+	interaction_button.pressed.connect(_activate_nearby_beacon)
+	layer.add_child(interaction_button)
 
-func _restart_round() -> void:
+	pause_button = Button.new()
+	pause_button.text = "ПАУЗА"
+	pause_button.position = Vector2(-220, 92)
+	pause_button.size = Vector2(195, 54)
+	pause_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	pause_button.add_theme_font_size_override("font_size", 18)
+	pause_button.pressed.connect(_toggle_pause)
+	layer.add_child(pause_button)
+
+	menu_overlay = ColorRect.new()
+	menu_overlay.color = Color(0.015, 0.045, 0.09, 0.94)
+	menu_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	menu_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	layer.add_child(menu_overlay)
+
+	var menu_box := VBoxContainer.new()
+	menu_box.set_anchors_preset(Control.PRESET_CENTER)
+	menu_box.offset_left = -250
+	menu_box.offset_top = -205
+	menu_box.offset_right = 250
+	menu_box.offset_bottom = 205
+	menu_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	menu_box.add_theme_constant_override("separation", 16)
+	menu_overlay.add_child(menu_box)
+
+	var title := Label.new()
+	title.text = "SNOWFALL"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 54)
+	title.add_theme_color_override("font_color", Color(0.78, 0.91, 1.0))
+	menu_box.add_child(title)
+
+	var subtitle := Label.new()
+	subtitle.text = "ПОСЛЕДНИЙ МАЯК"
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle.add_theme_font_size_override("font_size", 27)
+	subtitle.add_theme_color_override("font_color", Color(1.0, 0.76, 0.33))
+	menu_box.add_child(subtitle)
+
+	var story := Label.new()
+	story.text = "Собери 6 кристаллов.\nЗаряди 3 маяка. Победи ледяного стража."
+	story.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	story.add_theme_font_size_override("font_size", 19)
+	story.add_theme_color_override("font_color", Color(0.88, 0.93, 1.0))
+	menu_box.add_child(story)
+
+	var start_button := Button.new()
+	start_button.text = "ИГРАТЬ"
+	start_button.custom_minimum_size = Vector2(320, 64)
+	start_button.add_theme_font_size_override("font_size", 25)
+	start_button.pressed.connect(_start_game)
+	menu_box.add_child(start_button)
+
+	var exit_button := Button.new()
+	exit_button.text = "ВЫХОД"
+	exit_button.custom_minimum_size = Vector2(320, 54)
+	exit_button.add_theme_font_size_override("font_size", 19)
+	exit_button.pressed.connect(func(): get_tree().quit())
+	menu_box.add_child(exit_button)
+
+
+func _restart_round(start_playing: bool = true) -> void:
 	score = 0
 	lives = 3
 	time_left = ROUND_TIME
 	vertical_speed = 0.0
-	invulnerable = 1.5
+	invulnerable = 1.6
 	game_over = false
 	combo = 0
 	combo_timer = 0.0
-	crystals_broken = 0
-	throw_cooldown = 0.0
+	crystals_collected = 0
+	crystal_energy = 0
+	beacons_activated = 0
+	guardian_hp = GUARDIAN_MAX_HP
+	guardian_stun_timer = 0.0
+	guardian_attack_cooldown = 0.0
+	guardian_patrol_phase = 0.0
+
 	for projectile in snow_projectiles:
-		projectile.queue_free()
+		if is_instance_valid(projectile):
+			projectile.queue_free()
 	snow_projectiles.clear()
 	projectile_velocities.clear()
+
 	for crystal in crystals:
 		if is_instance_valid(crystal):
 			crystal.queue_free()
 	crystals.clear()
 	_build_crystals()
+
+	for i in range(beacons.size()):
+		beacon_active[i] = false
+		var core := beacons[i].get_node("BeaconCore") as MeshInstance3D
+		var material := core.material_override as StandardMaterial3D
+		material.albedo_color = Color(0.25, 0.82, 1.0)
+		material.emission = Color(0.1, 0.45, 0.9)
+		beacon_lights[i].light_color = Color(0.2, 0.65, 1.0)
+		beacon_lights[i].light_energy = 0.8
+
 	player.position = Vector3(0, 0, 4)
 	player.visible = true
 	player_visual.position = Vector3.ZERO
+	guardian.position = guardian_home
+	guardian.visible = true
+	camera_mode = 0
+	camera_yaw = 0.0
+	camera_pitch = -0.12
 	cam.position = player.position + Vector3(0, 8.5, 11.5)
 	cam.look_at(player.position + Vector3(0, 1.0, 0))
+	camera_button.text = "КАМЕРА: 3 ЛИЦО"
+
 	for ball_node in balls:
-		ball_node.queue_free()
+		if is_instance_valid(ball_node):
+			ball_node.queue_free()
 	balls.clear()
 	ball_velocities.clear()
 	_spawn_snowball()
-	_place_gift()
+
+	game_state = "playing" if start_playing else "menu"
+	hud.visible = start_playing
+	menu_overlay.visible = not start_playing
 	message.text = ""
+	message.visible = false
+	if pause_button:
+		pause_button.text = "ПАУЗА"
+	_update_hud()
+
+
+func _start_game() -> void:
+	menu_overlay.visible = false
+	message.visible = false
+	_restart_round(true)
+
+
+func _toggle_pause() -> void:
+	if game_state == "playing":
+		game_state = "paused"
+		message.text = "ПАУЗА\nНажми ПРОДОЛЖИТЬ, чтобы вернуться"
+		message.visible = true
+		pause_button.text = "ПРОДОЛЖИТЬ"
+	elif game_state == "paused":
+		game_state = "playing"
+		message.visible = false
+		pause_button.text = "ПАУЗА"
 
 
 func _place_gift() -> void:
@@ -459,21 +599,146 @@ func _update_camera(delta: float) -> void:
 		cam.look_at(player.position + Vector3(0, 1.35, 0))
 
 
-func _update_gift(delta: float) -> void:
-	gift_phase += delta * 2.2
-	gift.rotation.y += delta * 1.5
-	gift.position.y = 0.95 + sin(gift_phase) * 0.18
-	var distance := Vector2(player.position.x - gift.position.x, player.position.z - gift.position.z).length()
-	if distance < 1.35 and player.position.y < 1.25:
-		score += 1
-		combo += 1
-		combo_timer = 4.0
-		if score >= GOAL:
-			_finish_round("ПОБЕДА! Все подарки собраны!")
-		else:
-			_place_gift()
-			if score % 2 == 0:
-				_spawn_snowball()
+func _update_crystals(delta: float) -> void:
+	for i in range(crystals.size() - 1, -1, -1):
+		var crystal := crystals[i]
+		if not is_instance_valid(crystal):
+			crystals.remove_at(i)
+			continue
+		crystal.rotation.y += delta * 1.25
+		crystal.position.y = 1.0 + sin(Time.get_ticks_msec() * 0.002 + float(i)) * 0.16
+		var distance := Vector2(player.position.x - crystal.position.x, player.position.z - crystal.position.z).length()
+		if distance < 1.45 and player.position.y < 1.2:
+			_collect_crystal(crystal)
+
+
+func _collect_crystal(crystal: Node3D) -> void:
+	if game_state != "playing" or not is_instance_valid(crystal) or not crystals.has(crystal):
+		return
+	crystals.erase(crystal)
+	crystals_collected = mini(CRYSTAL_GOAL, crystals_collected + 1)
+	crystal_energy += 1
+	crystal.queue_free()
+	if crystals_collected >= CRYSTAL_GOAL:
+		objective_hint.text = "ВСЕ КРИСТАЛЛЫ СОБРАНЫ — ЗАРЯДИ 3 МАЯКА"
+	_update_hud()
+
+
+func _update_guardian(delta: float) -> void:
+	if guardian_hp <= 0 or not is_instance_valid(guardian):
+		return
+	if guardian_stun_timer > 0.0:
+		guardian.rotate_y(delta * 2.0)
+		return
+
+	guardian_patrol_phase += delta * 0.55
+	var to_player := player.position - guardian.position
+	var distance := Vector2(to_player.x, to_player.z).length()
+	var target := guardian_home + Vector3(cos(guardian_patrol_phase) * 3.5, 0, sin(guardian_patrol_phase) * 3.5)
+	if distance < 18.0:
+		target = player.position
+	var direction := Vector3(target.x - guardian.position.x, 0, target.z - guardian.position.z)
+	if direction.length() > 0.25:
+		direction = direction.normalized()
+		guardian.position += direction * (2.45 if distance < 18.0 else 1.15) * delta
+		guardian.rotation.y = atan2(direction.x, direction.z)
+	guardian.position.y = sin(Time.get_ticks_msec() * 0.002) * 0.10
+
+	if distance < 1.75 and guardian_attack_cooldown <= 0.0 and invulnerable <= 0.0:
+		lives -= 1
+		invulnerable = 1.8
+		guardian_attack_cooldown = 1.9
+		var escape := Vector3(player.position.x - guardian.position.x, 0, player.position.z - guardian.position.z).normalized()
+		player.position += escape * 2.4
+		if lives <= 0:
+			_finish_round("Ледяной страж настиг тебя!")
+
+
+func _damage_guardian() -> void:
+	if game_state != "playing" or guardian_hp <= 0:
+		return
+	guardian_hp -= 1
+	guardian_stun_timer = 2.0
+	if guardian_hp <= 0:
+		guardian.visible = false
+		message.text = "ЛЕДЯНОЙ СТРАЖ ПОВЕРЖЕН!"
+		message.visible = true
+	_check_win_condition()
+	_update_hud()
+
+
+func _check_win_condition() -> void:
+	if game_state == "playing" and beacons_activated >= 3 and guardian_hp <= 0:
+		_finish_round("ПОБЕДА! Последний маяк снова горит!", true)
+
+
+func _build_beacons() -> void:
+	var spots := [Vector3(-11, 0, 8), Vector3(11, 0, -8), Vector3(10, 0, 11)]
+	for i in range(spots.size()):
+		var beacon := Node3D.new()
+		beacon.name = "Beacon_%d" % (i + 1)
+		beacon.position = spots[i]
+		add_child(beacon)
+		_add_part(beacon, _cylinder(0.95, 1.15, 0.35), Color(0.16, 0.23, 0.31), Vector3(0, 0.18, 0))
+		_add_part(beacon, _cylinder(0.12, 0.18, 2.1), Color(0.24, 0.34, 0.43), Vector3(0, 1.3, 0))
+		var core := _add_part(beacon, _sphere(0.34), Color(0.25, 0.82, 1.0), Vector3(0, 2.45, 0))
+		core.name = "BeaconCore"
+		var core_material := core.material_override as StandardMaterial3D
+		core_material.emission_enabled = true
+		core_material.emission = Color(0.1, 0.45, 0.9)
+		var light := OmniLight3D.new()
+		light.name = "BeaconLight"
+		light.position = Vector3(0, 2.45, 0)
+		light.light_color = Color(0.2, 0.65, 1.0)
+		light.light_energy = 0.8
+		light.omni_range = 5.0
+		beacon.add_child(light)
+		beacons.append(beacon)
+		beacon_active.append(false)
+		beacon_lights.append(light)
+
+
+func _activate_nearby_beacon() -> void:
+	if game_state != "playing":
+		return
+	for i in range(beacons.size()):
+		if beacon_active[i]:
+			continue
+		if player.global_position.distance_to(beacons[i].global_position) > 3.4:
+			continue
+		if crystal_energy < BEACON_COST:
+			objective_hint.text = "НУЖНО ЕЩЁ %d КРИСТАЛЛ(А) ДЛЯ МАЯКА" % (BEACON_COST - crystal_energy)
+			return
+		crystal_energy -= BEACON_COST
+		beacon_active[i] = true
+		beacons_activated += 1
+		var core := beacons[i].get_node("BeaconCore") as MeshInstance3D
+		var material := core.material_override as StandardMaterial3D
+		material.albedo_color = Color(1.0, 0.76, 0.28)
+		material.emission = Color(1.0, 0.48, 0.12)
+		beacon_lights[i].light_color = Color(1.0, 0.62, 0.2)
+		beacon_lights[i].light_energy = 1.8
+		objective_hint.text = "МАЯКИ: %d/3 — ИЩИ СЛЕДУЮЩИЙ" % beacons_activated
+		_check_win_condition()
+		_update_hud()
+		return
+
+
+func _build_guardian() -> void:
+	guardian = Node3D.new()
+	guardian.name = "IceGuardian"
+	guardian.position = guardian_home
+	add_child(guardian)
+	_add_part(guardian, _sphere(0.92), Color(0.18, 0.31, 0.45), Vector3(0, 1.05, 0))
+	_add_part(guardian, _sphere(0.62), Color(0.28, 0.48, 0.64), Vector3(0, 2.12, 0))
+	_add_part(guardian, _cone(0.25, 0.95), Color(0.62, 0.86, 0.98), Vector3(-0.48, 2.62, 0))
+	_add_part(guardian, _cone(0.25, 0.95), Color(0.62, 0.86, 0.98), Vector3(0.48, 2.62, 0))
+	for side in [-1.0, 1.0]:
+		var eye := _add_part(guardian, _sphere(0.09), Color(0.95, 0.32, 0.16), Vector3(side * 0.22, 2.18, 0.52))
+		var eye_material := eye.material_override as StandardMaterial3D
+		eye_material.emission_enabled = true
+		eye_material.emission = Color(0.8, 0.12, 0.04)
+
 
 
 func _update_snowballs(delta: float) -> void:
@@ -501,39 +766,45 @@ func _update_snowballs(delta: float) -> void:
 
 
 func _update_hud() -> void:
-	hud.text = "🎁 %d/%d   💎 %d/6   ♥ %d   ⏱ %d   Серия: %d" % [score, GOAL, crystals_broken, lives, int(ceil(time_left)), combo]
+	hud.text = "❄ КРИСТАЛЛЫ %d/6   ⚡ ЭНЕРГИЯ %d   МАЯКИ %d/3   СТРАЖ %d/4   ♥ %d   ⏱ %d" % [crystals_collected, crystal_energy, beacons_activated, guardian_hp, lives, int(ceil(time_left))]
+	if interaction_button:
+		interaction_button.visible = game_state == "playing" and beacons_activated < 3
 
 
-func _finish_round(title: String) -> void:
+func _finish_round(title: String, victory: bool = false) -> void:
 	game_over = true
+	game_state = "won" if victory else "lost"
 	touch_id = -1
+	look_touch_id = -1
 	touch_vector = Vector2.ZERO
-	var result := "РЕЗУЛЬТАТ: %d / %d" % [score, GOAL]
-	var restart_text := "Коснись экрана или нажми ПРОБЕЛ, чтобы начать заново"
-	if score >= GOAL:
-		message.text = title + "\n" + result + "\n" + restart_text
-	else:
-		message.text = title + "\n" + result + "\nПопробуй ещё раз!\n" + restart_text
+	var result := "КРИСТАЛЛЫ: %d/6   МАЯКИ: %d/3" % [crystals_collected, beacons_activated]
+	message.text = title + "\n" + result + "\nКоснись экрана или нажми ПРОБЕЛ, чтобы начать заново"
+	message.visible = true
+	if pause_button:
+		pause_button.text = "ПАУЗА"
 
 
-func _input(event: InputEvent) -> void:
+func _unhandled_input(event: InputEvent) -> void:
 	var screen_width := get_viewport().get_visible_rect().size.x
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			if game_over:
+			if game_state == "won" or game_state == "lost":
 				_restart_round()
-			elif event.position.x < screen_width * 0.5 and touch_id == -1:
+			elif game_state == "playing" and event.position.x < screen_width * 0.46 and touch_id == -1:
 				touch_id = event.index
 				touch_origin = event.position
-			else:
-				_jump()
-		elif event.index == touch_id:
-			touch_id = -1
-			touch_vector = Vector2.ZERO
+			elif game_state == "playing" and event.position.x >= screen_width * 0.46:
+				look_touch_id = event.index
+		else:
+			if event.index == touch_id:
+				touch_id = -1
+				touch_vector = Vector2.ZERO
+			if event.index == look_touch_id:
+				look_touch_id = -1
 	elif event is InputEventScreenDrag:
 		if event.index == touch_id:
 			touch_vector = ((event.position - touch_origin) / 85.0).limit_length(1.0)
-		elif event.position.x >= screen_width * 0.5:
+		elif event.index == look_touch_id:
 			camera_yaw -= event.relative.x * 0.006
 			camera_pitch = clampf(camera_pitch - event.relative.y * 0.003, -0.55, 0.25)
 	elif event is InputEventKey and event.pressed and not event.echo:
@@ -541,10 +812,14 @@ func _input(event: InputEvent) -> void:
 			_toggle_camera()
 		elif event.keycode == KEY_F:
 			_throw_snowball()
-		if event.keycode == KEY_SPACE:
-			if game_over:
+		elif event.keycode == KEY_E:
+			_activate_nearby_beacon()
+		elif event.keycode == KEY_ESCAPE or event.keycode == KEY_P:
+			_toggle_pause()
+		elif event.keycode == KEY_SPACE:
+			if game_state == "won" or game_state == "lost":
 				_restart_round()
-			else:
+			elif game_state == "playing":
 				_jump()
 
 
@@ -566,6 +841,12 @@ func _build_crystals() -> void:
 		var shard := _add_part(crystal, _cone(0.72, 2.0), Color(0.25, 0.82, 1.0), Vector3(0, 1.0, 0))
 		shard.rotation.z = PI
 		_add_part(crystal, _sphere(0.48), Color(0.62, 0.91, 1.0), Vector3(0, 0.45, 0))
+		var glow := OmniLight3D.new()
+		glow.position = Vector3(0, 1.0, 0)
+		glow.light_color = Color(0.2, 0.72, 1.0)
+		glow.light_energy = 0.85
+		glow.omni_range = 3.2
+		crystal.add_child(glow)
 		crystals.append(crystal)
 
 
@@ -576,7 +857,9 @@ func _throw_snowball() -> void:
 	var projectile := Node3D.new()
 	add_child(projectile)
 	_add_part(projectile, _sphere(0.22), Color(0.96, 0.99, 1.0), Vector3.ZERO)
-	var direction := Vector3(sin(player.rotation.y), 0.08, cos(player.rotation.y)).normalized()
+	var direction := -cam.global_transform.basis.z
+	direction.y = clampf(direction.y, -0.12, 0.22)
+	direction = direction.normalized()
 	projectile.position = player.position + Vector3(0, 1.45, 0) + direction * 0.9
 	snow_projectiles.append(projectile)
 	projectile_velocities.append(direction * 18.0)
@@ -585,22 +868,17 @@ func _throw_snowball() -> void:
 func _update_projectiles(delta: float) -> void:
 	for i in range(snow_projectiles.size() - 1, -1, -1):
 		var projectile := snow_projectiles[i]
+		if not is_instance_valid(projectile):
+			snow_projectiles.remove_at(i)
+			projectile_velocities.remove_at(i)
+			continue
 		projectile.position += projectile_velocities[i] * delta
 		projectile.rotate_x(delta * 8.0)
-		var hit_index := -1
-		for j in range(crystals.size()):
-			if is_instance_valid(crystals[j]) and projectile.position.distance_to(crystals[j].position + Vector3(0, 1, 0)) < 1.05:
-				hit_index = j
-				break
-		if hit_index >= 0:
-			crystals[hit_index].queue_free()
-			crystals.remove_at(hit_index)
-			crystals_broken += 1
+		if guardian_hp > 0 and is_instance_valid(guardian) and projectile.position.distance_to(guardian.position + Vector3(0, 1.3, 0)) < 1.45:
+			_damage_guardian()
 			projectile.queue_free()
 			snow_projectiles.remove_at(i)
 			projectile_velocities.remove_at(i)
-			if crystals_broken >= 6:
-				message.text = "ЛЕДЯНЫЕ КРИСТАЛЛЫ РАЗБИТЫ!\nТы открыл зимний чемпионский вызов!"
 			continue
 		if projectile.position.length() > 42.0 or projectile.position.y < -2.0:
 			projectile.queue_free()
@@ -609,7 +887,7 @@ func _update_projectiles(delta: float) -> void:
 
 
 func _jump() -> void:
-	if player.position.y <= 0.02 and not game_over:
+	if player.position.y <= 0.02 and game_state == "playing":
 		vertical_speed = 8.2
 
 
