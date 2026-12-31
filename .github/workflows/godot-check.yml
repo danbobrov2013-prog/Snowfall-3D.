@@ -63,8 +63,8 @@ jobs:
           keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
       - name: Build Android APK
         run: |
-          godot --headless --path . --export-debug "Android" build/Snowfall3D.apk
-          test -s build/Snowfall3D.apk
+          godot --headless --path . --export-debug "Android" "$GITHUB_WORKSPACE/build/Snowfall3D.apk"
+          test -s "$GITHUB_WORKSPACE/build/Snowfall3D.apk"
       - name: Upload Snowfall 3D APK
         uses: actions/upload-artifact@v4
         with:
@@ -74,13 +74,13 @@ jobs:
           retention-days: 14
       - name: Export House Horror Android APK
         run: |
-          mkdir -p HouseHorror/build
-          godot --headless --path HouseHorror --export-debug "Android" HouseHorror/build/HouseHorror.apk
-          test -s HouseHorror/build/HouseHorror.apk
+          mkdir -p "$GITHUB_WORKSPACE/build"
+          godot --headless --path HouseHorror --export-debug "Android" "$GITHUB_WORKSPACE/build/HouseHorror.apk"
+          test -s "$GITHUB_WORKSPACE/build/HouseHorror.apk"
       - name: Upload House Horror APK
         uses: actions/upload-artifact@v4
         with:
           name: HouseHorror-Android-APK
-          path: HouseHorror/build/HouseHorror.apk
+          path: build/HouseHorror.apk
           if-no-files-found: error
           retention-days: 14
