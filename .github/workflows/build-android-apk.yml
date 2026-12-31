@@ -54,11 +54,23 @@ jobs:
             echo "::error::Add them in Settings > Secrets and variables > Actions. Do not commit these values to source files."
             exit 1
           fi
-          if [[ ! "$UNITY_EMAIL" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]]; then
-            echo "::error::UNITY_EMAIL must be the email address of the Unity account."
+          if [ "$UNITY_LICENSE" = "UNITY_LICENSE" ]; then
+            echo "::error::The VALUE of the UNITY_LICENSE secret is the placeholder name. Replace it with the full contents of the activated Unity_lic.ulf file."
             exit 1
           fi
-          echo "::notice::The secrets are present. This check cannot verify the Unity password or license validity; Unity will authenticate them during the build."
+          if [ "$UNITY_EMAIL" = "UNITY_EMAIL" ]; then
+            echo "::error::The VALUE of the UNITY_EMAIL secret is the placeholder name. Replace it with the actual email address used for the Unity account."
+            exit 1
+          fi
+          if [ "$UNITY_PASSWORD" = "UNITY_PASSWORD" ]; then
+            echo "::error::The VALUE of the UNITY_PASSWORD secret is the placeholder name. Replace it with the actual Unity account password."
+            exit 1
+          fi
+          if [[ ! "$UNITY_EMAIL" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]]; then
+            echo "::error::The VALUE of the UNITY_EMAIL secret must be a real email address, not its secret name or a label."
+            exit 1
+          fi
+          echo "::notice::The secret values have basic format checks only. Unity still has to authenticate the account and license during the build."
 
       - name: Build Android APK with Unity
         uses: game-ci/unity-builder@v4

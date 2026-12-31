@@ -84,7 +84,7 @@ Important: this repository contains the Unity source project and the APK build w
 
 ## Build troubleshooting
 
-A green secret-presence check only confirms that the three GitHub secret fields are non-empty. It does not validate their contents. If Unity reports HTTP 401 during activation, verify that UNITY_EMAIL is the email for the same Unity account that owns the Personal license, UNITY_PASSWORD is that Unity account's actual password, and UNITY_LICENSE contains the full contents of the activated Unity_lic.ulf file. If the account is normally accessed through Google, GameCI documents that a separate Unity account password may be needed. Never paste passwords or license contents into chat or commit them to the repository.
+A green secret-presence check only confirms that the three GitHub secret fields are non-empty. Each secret has two separate parts: its **Name** is exactly UNITY_LICENSE, UNITY_EMAIL or UNITY_PASSWORD; its **Secret** (value) must be the actual license-file text, account email or account password. Do not type the secret name into its value field. If Unity reports HTTP 401 during activation, verify that UNITY_EMAIL is the email for the same Unity account that owns the Personal license, UNITY_PASSWORD is that Unity account's actual password, and UNITY_LICENSE contains the full contents of the activated Unity_lic.ulf file. If the account is normally accessed through Google, GameCI documents that a separate Unity account password may be needed. Never paste passwords or license contents into chat or commit them to the repository.
 
 ## Project structure
 
