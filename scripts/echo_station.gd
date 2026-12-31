@@ -218,7 +218,7 @@ func _build_terminal(index: int) -> void:
 	terminal.name = "ResonanceTerminal_%d" % (index + 1)
 	terminal.position = Vector3(0, 0, TERMINAL_Z[index])
 	add_child(terminal)
-	var accent := [Color(0.04, 0.68, 0.78), Color(0.48, 0.24, 0.82), Color(0.92, 0.52, 0.12)][index]
+	var accent: Color = [Color(0.04, 0.68, 0.78), Color(0.48, 0.24, 0.82), Color(0.92, 0.52, 0.12)][index]
 	_add_box(terminal, Vector3(2.4, 0.35, 1.1), Vector3(0, 0.18, -0.35), Color(0.09, 0.14, 0.17))
 	_add_box(terminal, Vector3(0.34, 2.25, 0.34), Vector3(0, 1.25, -0.35), Color(0.18, 0.25, 0.28))
 	_add_box(terminal, Vector3(1.9, 1.15, 0.18), Vector3(0, 2.45, -0.35), Color(0.025, 0.055, 0.075))
@@ -602,7 +602,10 @@ func _submit_symbol(symbol: int) -> void:
 		_set_message("ОШИБКА КОДА • ПОВТОРИ ИМПУЛЬС ЭХО", 2.0)
 		return
 
-	puzzle_progress.text = _format_code(entered_sequence) + "   " + "_ " * (3 - entered_sequence.size())
+	var progress_text := _format_code(entered_sequence)
+	for placeholder_index in range(entered_sequence.size(), 3):
+		progress_text += "   _"
+	puzzle_progress.text = progress_text
 	if entered_sequence.size() >= expected.size():
 		_solve_terminal(active_terminal_index)
 
@@ -794,6 +797,16 @@ func _unhandled_input(event: InputEvent) -> void:
 				_submit_symbol(2)
 			elif event.keycode == KEY_3:
 				_submit_symbol(3)
+
+
+func _box(size_value: Vector3, position_value: Vector3, color_value: Color, emissive: bool = false) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size_value
+	instance.mesh = mesh
+	instance.position = position_value
+	instance.material_override = _material(color_value, emissive)
+	return instance
 
 
 func _add_box(parent: Node, size_value: Vector3, position_value: Vector3, color_value: Color, emissive: bool = false) -> MeshInstance3D:
