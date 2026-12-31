@@ -8,6 +8,7 @@ public sealed class SnowfallAudioManager : MonoBehaviour
     private AudioSource windSource;
     private AudioClip collectClip;
     private AudioClip completeClip;
+    private AudioClip footstepClip;
     private bool muted;
 
     public bool IsMuted { get { return muted; } }
@@ -31,6 +32,7 @@ public sealed class SnowfallAudioManager : MonoBehaviour
         muted = SnowfallProgress.IsMuted;
         collectClip = CreateChime("Crystal Pickup", new[] { 880f, 1174.66f }, 0.32f);
         completeClip = CreateChime("Quest Complete", new[] { 659.25f, 830.61f, 987.77f, 1318.51f }, 0.78f);
+        footstepClip = CreateFootstepClip();
 
         UpdateWindVolume(0f);
         if (!muted) windSource.Play();
@@ -77,10 +79,48 @@ public sealed class SnowfallAudioManager : MonoBehaviour
         Play(completeClip);
     }
 
-    private void Play(AudioClip clip)
+    public void PlayFootstep(float intensity)
+    {
+        Play(footstepClip, Mathf.Lerp(0.22f, 0.58f, Mathf.Clamp01(intensity)));
+    }
+
+    private void Play(AudioClip clip, float volumeScale = 1f)
     {
         if (!muted && source != null && clip != null)
-            source.PlayOneShot(clip);
+            source.PlayOneShot(clip, volumeScale);
+    }
+
+    private AudioClip CreateFootstepClip()
+    {
+        const int footstepSampleRate = 22050;
+        const float duration = 0.24f;
+        int sampleCount = Mathf.CeilToInt(footstepSampleRate * duration);
+        float[] samples = new float[sampleCount];
+        float filteredNoise = 0f;
+        uint randomState = 0xA341316Cu;
+
+        for (int i = 0; i < sampleCount; i++)
+        {
+            float time = i / (float)footstepSampleRate;
+            randomState ^= randomState << 13;
+            randomState ^= randomState >> 17;
+            randomState ^= randomState << 5;
+
+            float noise = (randomState / 4294967295f) * 2f - 1f;
+            filteredNoise = Mathf.Lerp(filteredNoise, noise, 0.16f);
+            float attack = Mathf.Clamp01(time / 0.018f);
+            float decay = Mathf.Exp(-time * 15f);
+            float envelope = attack * decay;
+            float softThump = Mathf.Sin(time * Mathf.PI * 2f * 68f)
+                * Mathf.Exp(-time * 23f) * 0.24f;
+            float snowCrunch = filteredNoise * 0.82f;
+            samples[i] = Mathf.Clamp((snowCrunch + softThump) * envelope * 0.38f, -1f, 1f);
+        }
+
+        AudioClip clip = AudioClip.Create("Procedural Snow Footstep", sampleCount, 1,
+            footstepSampleRate, false);
+        clip.SetData(samples, 0);
+        return clip;
     }
 
     private AudioClip CreateChime(string clipName, float[] frequencies, float duration)

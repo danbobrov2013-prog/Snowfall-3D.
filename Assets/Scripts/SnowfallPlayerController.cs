@@ -14,12 +14,16 @@ public sealed class SnowfallPlayerController : MonoBehaviour
     private bool canMove;
     private bool jumpRequested;
     private bool sprinting;
+    private SnowfallAudioManager audioManager;
+    private float footstepTimer;
 
     private void Awake()
     {
         character = GetComponent<CharacterController>();
         playerAnimation = GetComponent<SnowfallPlayerAnimation>();
         mobileControls = FindObjectOfType<SnowfallMobileControls>();
+        audioManager = FindObjectOfType<SnowfallAudioManager>();
+        footstepTimer = 0.15f;
     }
 
     public void SetCanMove(bool value)
@@ -72,11 +76,32 @@ public sealed class SnowfallPlayerController : MonoBehaviour
         character.Move((direction * currentSpeed + Vector3.up * verticalSpeed) * Time.deltaTime);
 
         if (playerAnimation != null) playerAnimation.SetMovementAmount(input.magnitude);
+        UpdateFootsteps(direction.sqrMagnitude > 0.015f && character.isGrounded, input.magnitude);
 
         if (direction.sqrMagnitude > 0.015f)
         {
             Quaternion targetRotation = Quaternion.LookRotation(direction, Vector3.up);
             transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, turnSpeed * Time.deltaTime);
         }
+    }
+
+    private void UpdateFootsteps(bool walkingOnGround, float movementAmount)
+    {
+        if (!walkingOnGround || movementAmount < 0.12f)
+        {
+            footstepTimer = 0.05f;
+            return;
+        }
+
+        footstepTimer -= Time.deltaTime;
+        if (footstepTimer > 0f) return;
+
+        if (audioManager == null)
+            audioManager = FindObjectOfType<SnowfallAudioManager>();
+
+        if (audioManager != null)
+            audioManager.PlayFootstep(sprinting ? 1f : Mathf.Clamp01(movementAmount));
+
+        footstepTimer = sprinting ? 0.34f : 0.50f;
     }
 }

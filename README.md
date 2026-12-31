@@ -8,6 +8,7 @@ A stylized third-person winter exploration game prototype for Android, built wit
 - Snowy clearing, low-poly pine forest, distant mountains, frozen pond and a warm cabin.
 - Real-time snowfall particles with calm weather and changing snowstorms.
 - Procedural winter wind ambience that grows stronger during storms.
+- Procedural snow-crunch footsteps with a faster cadence while sprinting.
 - Five glowing, animated ice crystals to find.
 - Crystal progress is saved on the device. Collected crystals stay collected after restarting the game.
 - A lantern lights up when all five crystals have been found.
@@ -81,6 +82,13 @@ Important: this repository contains the Unity source project and the APK build w
 - Rebuilt the cabin door around a hinge so it opens and closes smoothly.
 - The interaction button appears only when the explorer is close to the cabin; the E key also works in Editor testing.
 - The cabin interaction is disabled while the game is in the menu or paused.
+
+## Stage 8 — snow footsteps
+
+- Added a generated snow-crunch footstep effect without external audio files.
+- Footsteps play only while the explorer is moving on the ground.
+- Sprinting changes the step cadence and increases the footstep intensity.
+- Footsteps share the global sound mute setting.
 
 ## Build troubleshooting
 
