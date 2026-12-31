@@ -42,6 +42,13 @@ The workflow can also be started by pushing a version tag beginning with v. APK 
 
 Important: this repository contains the Unity source project and the APK build workflow, not a prebuilt APK. The APK only becomes downloadable after a successful GitHub Actions run with valid Unity secrets. This project has not yet been compiled or device-tested.
 
+## Stage 3 — exploration improvements
+
+- Live compass points toward the nearest uncollected ice crystal and shows its distance.
+- HUD crystal counter updates as the player explores.
+- Toggleable sprint button for faster traversal on Android touchscreens.
+- Existing progress, pause, sound and graphics settings remain available.
+
 ## Project structure
 
 - Assets/Scripts/ — world generation, player, mobile controls, collectibles, progress, audio and animation.
