@@ -34,6 +34,16 @@ var combo := 0
 var combo_timer := 0.0
 var camera_target := Vector3.ZERO
 var mobile_controls: Control
+var camera_mode := 0 # 0 third-person, 1 first-person
+var camera_yaw := 0.0
+var camera_pitch := -0.12
+var look_touch_id := -1
+var crystals: Array[Node3D] = []
+var snow_projectiles: Array[Node3D] = []
+var projectile_velocities: Array[Vector3] = []
+var crystals_broken := 0
+var throw_cooldown := 0.0
+var camera_button: Button
 
 
 func _ready() -> void:
@@ -42,6 +52,7 @@ func _ready() -> void:
 	_build_world()
 	_build_player()
 	_build_gift()
+	_build_crystals()
 	_build_camera()
 	_build_snow()
 	_build_hud()
@@ -63,6 +74,8 @@ func _process(delta: float) -> void:
 	_update_camera(delta)
 	_update_gift(delta)
 	_update_snowballs(delta)
+	_update_projectiles(delta)
+	throw_cooldown = maxf(0.0, throw_cooldown - delta)
 	_update_hud()
 
 	if time_left <= 0.0:
@@ -261,10 +274,10 @@ func _build_gift() -> void:
 func _build_camera() -> void:
 	cam = Camera3D.new()
 	cam.current = true
-	cam.fov = 68.0
-	cam.position = Vector3(0, 8.5, 11.5)
+	cam.fov = 72.0
+	cam.position = Vector3(0, 4.0, 7.5)
 	add_child(cam)
-	cam.look_at(Vector3(0, 1.0, 0))
+	cam.look_at(Vector3(0, 1.4, 0))
 
 
 func _build_snow() -> void:
@@ -317,6 +330,33 @@ func _build_hud() -> void:
 	hint.add_theme_constant_override("outline_size", 5)
 	layer.add_child(hint)
 
+	camera_button = Button.new()
+	camera_button.text = "КАМЕРА: 3 ЛИЦО"
+	camera_button.position = Vector2(-220, 24)
+	camera_button.size = Vector2(195, 58)
+	camera_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	camera_button.add_theme_font_size_override("font_size", 18)
+	camera_button.pressed.connect(_toggle_camera)
+	layer.add_child(camera_button)
+
+	var throw_button := Button.new()
+	throw_button.text = "❄ СНЕЖОК"
+	throw_button.position = Vector2(-190, -155)
+	throw_button.size = Vector2(165, 64)
+	throw_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	throw_button.add_theme_font_size_override("font_size", 20)
+	throw_button.pressed.connect(_throw_snowball)
+	layer.add_child(throw_button)
+
+	var jump_button := Button.new()
+	jump_button.text = "ПРЫЖОК"
+	jump_button.position = Vector2(-190, -78)
+	jump_button.size = Vector2(165, 58)
+	jump_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	jump_button.add_theme_font_size_override("font_size", 18)
+	jump_button.pressed.connect(_jump)
+	layer.add_child(jump_button)
+
 
 func _restart_round() -> void:
 	score = 0
@@ -327,6 +367,17 @@ func _restart_round() -> void:
 	game_over = false
 	combo = 0
 	combo_timer = 0.0
+	crystals_broken = 0
+	throw_cooldown = 0.0
+	for projectile in snow_projectiles:
+		projectile.queue_free()
+	snow_projectiles.clear()
+	projectile_velocities.clear()
+	for crystal in crystals:
+		if is_instance_valid(crystal):
+			crystal.queue_free()
+	crystals.clear()
+	_build_crystals()
 	player.position = Vector3(0, 0, 4)
 	player.visible = true
 	player_visual.position = Vector3.ZERO
@@ -371,12 +422,13 @@ func _read_movement() -> void:
 
 func _move_player(delta: float) -> void:
 	var speed := SPRINT_SPEED if Input.is_key_pressed(KEY_SHIFT) or Input.is_action_pressed("ui_accept") else PLAYER_SPEED
-	var target := Vector3(move_direction.x, 0, move_direction.y) * speed
+	var move_3d := Vector3(move_direction.x, 0, move_direction.y).rotated(Vector3.UP, camera_yaw)
+	var target := move_3d * speed
 	player.position.x = clampf(player.position.x + target.x * delta, -ARENA, ARENA)
 	player.position.z = clampf(player.position.z + target.z * delta, -ARENA, ARENA)
 
 	if move_direction.length() > 0.08:
-		player.rotation.y = lerp_angle(player.rotation.y, atan2(move_direction.x, move_direction.y), minf(delta * 10.0, 1.0))
+		player.rotation.y = lerp_angle(player.rotation.y, atan2(move_3d.x, move_3d.z), minf(delta * 10.0, 1.0))
 		player_visual.position.y = 0.035 + absf(sin(Time.get_ticks_msec() * 0.012)) * 0.055 * move_direction.length()
 	else:
 		player_visual.position.y = lerpf(player_visual.position.y, 0.0, minf(delta * 8.0, 1.0))
@@ -393,9 +445,18 @@ func _move_player(delta: float) -> void:
 
 
 func _update_camera(delta: float) -> void:
-	var desired := player.position + Vector3(0, 8.5, 11.5)
-	cam.position = cam.position.lerp(desired, minf(delta * 4.5, 1.0))
-	cam.look_at(player.position + Vector3(0, 1.0, 0))
+	if camera_mode == 1:
+		var eye := player.position + Vector3(0, 1.72, 0)
+		var forward := Vector3(sin(player.rotation.y + camera_yaw), camera_pitch, cos(player.rotation.y + camera_yaw)).normalized()
+		cam.position = cam.position.lerp(eye, minf(delta * 12.0, 1.0))
+		cam.look_at(eye + forward * 12.0)
+		player_visual.visible = false
+	else:
+		player_visual.visible = invulnerable <= 0.0 or int(invulnerable * 12.0) % 2 == 0
+		var offset := Vector3(0, 4.2, 7.6).rotated(Vector3.UP, camera_yaw)
+		var desired := player.position + offset
+		cam.position = cam.position.lerp(desired, minf(delta * 5.5, 1.0))
+		cam.look_at(player.position + Vector3(0, 1.35, 0))
 
 
 func _update_gift(delta: float) -> void:
@@ -440,7 +501,7 @@ func _update_snowballs(delta: float) -> void:
 
 
 func _update_hud() -> void:
-	hud.text = "🎁 %d/%d     ♥ %d     ⏱ %d     Серия: %d" % [score, GOAL, lives, int(ceil(time_left)), combo]
+	hud.text = "🎁 %d/%d   💎 %d/6   ♥ %d   ⏱ %d   Серия: %d" % [score, GOAL, crystals_broken, lives, int(ceil(time_left)), combo]
 
 
 func _finish_round(title: String) -> void:
@@ -469,14 +530,82 @@ func _input(event: InputEvent) -> void:
 		elif event.index == touch_id:
 			touch_id = -1
 			touch_vector = Vector2.ZERO
-	elif event is InputEventScreenDrag and event.index == touch_id:
-		touch_vector = ((event.position - touch_origin) / 85.0).limit_length(1.0)
+	elif event is InputEventScreenDrag:
+		if event.index == touch_id:
+			touch_vector = ((event.position - touch_origin) / 85.0).limit_length(1.0)
+		elif event.position.x >= screen_width * 0.5:
+			camera_yaw -= event.relative.x * 0.006
+			camera_pitch = clampf(camera_pitch - event.relative.y * 0.003, -0.55, 0.25)
 	elif event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_V:
+			_toggle_camera()
+		elif event.keycode == KEY_F:
+			_throw_snowball()
 		if event.keycode == KEY_SPACE:
 			if game_over:
 				_restart_round()
 			else:
 				_jump()
+
+
+
+func _toggle_camera() -> void:
+	camera_mode = 1 - camera_mode
+	if camera_button:
+		camera_button.text = "КАМЕРА: 1 ЛИЦО" if camera_mode == 1 else "КАМЕРА: 3 ЛИЦО"
+	if camera_mode == 0:
+		player_visual.visible = true
+
+
+func _build_crystals() -> void:
+	var spots := [Vector3(-12, 0, 2), Vector3(12, 0, -3), Vector3(-5, 0, 13), Vector3(5, 0, -13), Vector3(13, 0, 11), Vector3(-13, 0, -12)]
+	for pos in spots:
+		var crystal := Node3D.new()
+		crystal.position = pos
+		add_child(crystal)
+		var shard := _add_part(crystal, _cone(0.72, 2.0), Color(0.25, 0.82, 1.0), Vector3(0, 1.0, 0))
+		shard.rotation.z = PI
+		_add_part(crystal, _sphere(0.48), Color(0.62, 0.91, 1.0), Vector3(0, 0.45, 0))
+		crystals.append(crystal)
+
+
+func _throw_snowball() -> void:
+	if game_over or throw_cooldown > 0.0:
+		return
+	throw_cooldown = 0.55
+	var projectile := Node3D.new()
+	add_child(projectile)
+	_add_part(projectile, _sphere(0.22), Color(0.96, 0.99, 1.0), Vector3.ZERO)
+	var direction := Vector3(sin(player.rotation.y), 0.08, cos(player.rotation.y)).normalized()
+	projectile.position = player.position + Vector3(0, 1.45, 0) + direction * 0.9
+	snow_projectiles.append(projectile)
+	projectile_velocities.append(direction * 18.0)
+
+
+func _update_projectiles(delta: float) -> void:
+	for i in range(snow_projectiles.size() - 1, -1, -1):
+		var projectile := snow_projectiles[i]
+		projectile.position += projectile_velocities[i] * delta
+		projectile.rotate_x(delta * 8.0)
+		var hit_index := -1
+		for j in range(crystals.size()):
+			if is_instance_valid(crystals[j]) and projectile.position.distance_to(crystals[j].position + Vector3(0, 1, 0)) < 1.05:
+				hit_index = j
+				break
+		if hit_index >= 0:
+			crystals[hit_index].queue_free()
+			crystals.remove_at(hit_index)
+			crystals_broken += 1
+			projectile.queue_free()
+			snow_projectiles.remove_at(i)
+			projectile_velocities.remove_at(i)
+			if crystals_broken >= 6:
+				message.text = "ЛЕДЯНЫЕ КРИСТАЛЛЫ РАЗБИТЫ!\nТы открыл зимний чемпионский вызов!"
+			continue
+		if projectile.position.length() > 42.0 or projectile.position.y < -2.0:
+			projectile.queue_free()
+			snow_projectiles.remove_at(i)
+			projectile_velocities.remove_at(i)
 
 
 func _jump() -> void:
