@@ -22,6 +22,9 @@ jobs:
       - name: Run project briefly
         run: timeout 20s godot --headless --path . --quit-after 5
 
+      - name: Run gameplay smoke test
+        run: timeout 30s godot --headless --path . --script res://tests/gameplay_smoke.gd
+
   build-android:
     runs-on: ubuntu-24.04
     env:
