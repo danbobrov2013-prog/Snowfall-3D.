@@ -30,13 +30,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - name: Install Android SDK components
         shell: bash
         run: |
@@ -47,13 +45,11 @@ jobs:
           test -n "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses || true
           "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-
       - name: Setup Godot 4.8
         uses: chickensoft-games/setup-godot@v2
         with:
           version: 4.8.0
           use-dotnet: false
-
       - name: Install Godot 4.8 export templates
         run: |
           set -euxo pipefail
@@ -61,21 +57,30 @@ jobs:
           curl -L --fail --retry 3 "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz" -o /tmp/godot-templates.tpz
           unzip -o /tmp/godot-templates.tpz -d /tmp/godot-templates
           cp /tmp/godot-templates/templates/* "$HOME/.local/share/godot/export_templates/4.8.stable/"
-
       - name: Prepare Android debug signing
         run: |
           mkdir -p "$HOME/.android" build
           keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-
       - name: Build Android APK
         run: |
-          godot --headless --path . --export-debug "Android" build/Snowfall3D.apk
-          test -s build/Snowfall3D.apk
-
-      - name: Upload APK
+          godot --headless --path . --export-debug "Android" "$GITHUB_WORKSPACE/build/Snowfall3D.apk"
+          test -s "$GITHUB_WORKSPACE/build/Snowfall3D.apk"
+      - name: Upload Snowfall 3D APK
         uses: actions/upload-artifact@v4
         with:
           name: Snowfall3D-Android-APK
           path: build/Snowfall3D.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Export House Horror Android APK
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/build"
+          godot --headless --path HouseHorror --export-debug "Android" "$GITHUB_WORKSPACE/build/HouseHorror.apk"
+          test -s "$GITHUB_WORKSPACE/build/HouseHorror.apk"
+      - name: Upload House Horror APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: HouseHorror-Android-APK
+          path: build/HouseHorror.apk
           if-no-files-found: error
           retention-days: 14
