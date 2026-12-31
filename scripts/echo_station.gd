@@ -20,7 +20,7 @@ var terminals: Array[Node3D] = []
 var terminal_codes: Array = [[1, 3, 2], [2, 1, 3], [3, 2, 1]]
 var terminal_solved: Array[bool] = [false, false, false]
 var doors: Array[StaticBody3D] = []
-var code_labels: Array[Label3D] = []
+var code_labels: Array[Node3D] = []
 var hologram_markers: Array[MeshInstance3D] = []
 var drones: Array[Node3D] = []
 var drone_phase: Array[float] = []
@@ -231,18 +231,37 @@ func _build_terminal(index: int) -> void:
 	_add_box(terminal, Vector3(0.15, 0.9, 0.08), Vector3(0.74, 2.45, -0.52), Color(0.84, 0.95, 0.98), true)
 	_add_point_light(terminal, Vector3(0, 2.45, -1.15), accent, 1.2, 4.5)
 
-	var clue := Label3D.new()
-	clue.name = "EchoCode"
-	clue.text = _format_code(terminal_codes[index])
-	clue.position = Vector3(0, 3.55, 0.0)
-	clue.font_size = 64
-	clue.pixel_size = 0.012
-	clue.modulate = accent
-	clue.outline_size = 10
-	clue.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	clue.visible = false
-	terminal.add_child(clue)
-	code_labels.append(clue)
+	var clue_display := Node3D.new()
+	clue_display.name = "EchoCodeDisplay"
+	clue_display.position = Vector3(0, 3.55, 0.0)
+	clue_display.visible = false
+	for slot in range(3):
+		var symbol_value := int(terminal_codes[index][slot])
+		var glyph := MeshInstance3D.new()
+		glyph.position = Vector3((float(slot) - 1.0) * 0.95, 0, 0)
+		if symbol_value == 1:
+			var triangle := CylinderMesh.new()
+			triangle.top_radius = 0.0
+			triangle.bottom_radius = 0.36
+			triangle.height = 0.72
+			triangle.radial_segments = 3
+			glyph.mesh = triangle
+		elif symbol_value == 2:
+			var circle := TorusMesh.new()
+			circle.inner_radius = 0.22
+			circle.outer_radius = 0.34
+			circle.rings = 20
+			circle.ring_segments = 8
+			glyph.mesh = circle
+			glyph.rotation.x = PI * 0.5
+		else:
+			var square := BoxMesh.new()
+			square.size = Vector3(0.58, 0.58, 0.14)
+			glyph.mesh = square
+		glyph.material_override = _material(accent, true)
+		clue_display.add_child(glyph)
+	terminal.add_child(clue_display)
+	code_labels.append(clue_display)
 	terminals.append(terminal)
 
 
