@@ -338,6 +338,17 @@ public sealed class SnowfallBootstrap : MonoBehaviour
         CreatePlayerPart(playerObject.transform, PrimitiveType.Cube, "Red Scarf",
             new Vector3(0f, 1.32f, 0.23f), new Vector3(0.59f, 0.16f, 0.14f), scarf);
 
+        GameObject leftArm = CreatePlayerPart(playerObject.transform, PrimitiveType.Capsule, "Left Sleeve",
+            new Vector3(-0.48f, 1.00f, 0f), new Vector3(0.22f, 0.48f, 0.22f), coat);
+        GameObject rightArm = CreatePlayerPart(playerObject.transform, PrimitiveType.Capsule, "Right Sleeve",
+            new Vector3(0.48f, 1.00f, 0f), new Vector3(0.22f, 0.48f, 0.22f), coat);
+        GameObject leftLeg = CreatePlayerPart(playerObject.transform, PrimitiveType.Capsule, "Left Trouser Leg",
+            new Vector3(-0.20f, 0.30f, 0f), new Vector3(0.25f, 0.43f, 0.26f), darkPineMaterial);
+        GameObject rightLeg = CreatePlayerPart(playerObject.transform, PrimitiveType.Capsule, "Right Trouser Leg",
+            new Vector3(0.20f, 0.30f, 0f), new Vector3(0.25f, 0.43f, 0.26f), darkPineMaterial);
+
+        SnowfallPlayerAnimation animation = playerObject.AddComponent<SnowfallPlayerAnimation>();
+        animation.Configure(leftArm.transform, rightArm.transform, leftLeg.transform, rightLeg.transform);
         player = playerObject.AddComponent<SnowfallPlayerController>();
         Camera.main.transform.position = new Vector3(0f, 6.5f, -10f);
         SnowfallCameraFollow follow = Camera.main.gameObject.AddComponent<SnowfallCameraFollow>();
@@ -345,7 +356,7 @@ public sealed class SnowfallBootstrap : MonoBehaviour
         follow.SnapImmediately();
     }
 
-    private void CreatePlayerPart(Transform parent, PrimitiveType type, string objectName,
+    private GameObject CreatePlayerPart(Transform parent, PrimitiveType type, string objectName,
         Vector3 localPosition, Vector3 localScale, Material material)
     {
         GameObject part = GameObject.CreatePrimitive(type);
@@ -354,6 +365,7 @@ public sealed class SnowfallBootstrap : MonoBehaviour
         part.GetComponent<Renderer>().sharedMaterial = material;
         Collider collider = part.GetComponent<Collider>();
         if (collider != null) Destroy(collider);
+        return part;
     }
 
     private GameObject CreateVisual(PrimitiveType type, string objectName,
