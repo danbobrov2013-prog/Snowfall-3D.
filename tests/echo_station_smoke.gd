@@ -29,6 +29,9 @@ func _run_tests() -> void:
 	var first_clue: Node3D = game.get("code_labels")[0]
 	if not _check(first_clue.get_child_count() == 3, "each echo clue is built from three 3D symbols"):
 		return
+	var first_marker: MeshInstance3D = game.get("hologram_markers")[0]
+	if not _check(first_marker.get_parent() == game, "hidden echo markers belong to the station scene"):
+		return
 	if not _check(game.has_method("_start_game"), "start method exists"):
 		return
 	if not _check(game.has_method("_pulse_echo"), "echo pulse method exists"):
