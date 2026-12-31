@@ -266,7 +266,7 @@ func _build_terminal(index: int) -> void:
 
 
 func _build_hologram_marker(index: int) -> void:
-	var marker := _box(Vector3(2.1, 0.045, 0.55), Vector3(0, 0.035, TERMINAL_Z[index] - 2.8), Color(0.02, 0.68, 0.82), true)
+	var marker := _add_box(self, Vector3(2.1, 0.045, 0.55), Vector3(0, 0.035, TERMINAL_Z[index] - 2.8), Color(0.02, 0.68, 0.82), true)
 	marker.visible = false
 	hologram_markers.append(marker)
 
