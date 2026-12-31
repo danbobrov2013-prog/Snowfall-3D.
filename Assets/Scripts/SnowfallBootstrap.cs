@@ -484,6 +484,6 @@ public sealed class SnowfallBootstrap : MonoBehaviour
         menuPanel.SetActive(false);
         hudPanel.SetActive(true);
         player.SetCanMove(true);
-        if (hintText != null) hintText.text = "Исследуй зимний лес и найди хижину";
+        if (hintText != null) hintText.text = "Собери 5 ледяных кристаллов";
     }
 }
