@@ -46,6 +46,10 @@ func _run_tests() -> void:
 		return
 	if not _check(game.get("archive_shards").size() == 3, "three hidden archive fragments exist"):
 		return
+	if not _check(game.get("boss") != null and game.get("reactor_console") != null, "final reactor mission is built"):
+		return
+	if not _check(game.get("checkpoints").size() == 5, "reactor arena has its own checkpoint"):
+		return
 	if not _check(game.get("headlamp") != null, "the explorer has a headlamp"):
 		return
 	var original_light_state: bool = game.get("headlamp").visible
@@ -107,9 +111,48 @@ func _run_tests() -> void:
 		return
 	game.get("player").global_position = game.get("exit_position")
 	game.call("_interact_exit")
-	if not _check(game.get("game_state") == "won", "reaching the exit completes the game"):
+	if not _check(game.get("game_state") == "playing", "the elevator enters the final reactor mission"):
 		return
-	if not _check(game.get("message_label").text.contains("СКРЫТАЯ КОНЦОВКА"), "collecting all archive fragments unlocks the secret ending"):
+	if not _check(game.get("boss_active") and game.get("boss").visible, "WARDEN 13 appears in the reactor chamber"):
+		return
+	if not _check(game.get("boss_health") == 3, "guardian begins with three armor layers"):
+		return
+
+	# The guardian cannot be damaged while its shield is closed.
+	game.get("player").global_position = game.get("boss").global_position + Vector3(0, -1.1, -3.0)
+	game.call("_try_interact")
+	if not _check(game.get("boss_health") == 3, "closed guardian armor blocks attacks"):
+		return
+
+	# The shockwave damages the player and returns them to the reactor checkpoint.
+	game.set("drone_hit_cooldown", 0.0)
+	game.call("_trigger_boss_attack")
+	if not _check(int(game.get("signal_integrity")) == 2, "guardian shockwave removes one signal integrity"):
+		return
+	if not _check(game.get("player").global_position == game.get("checkpoints")[4], "guardian hit respawns at the reactor checkpoint"):
+		return
+	game.set("drone_hit_cooldown", 0.0)
+
+	# Echo opens the core; interaction removes one armor layer.
+	for expected_health in [2, 1, 0]:
+		game.get("player").global_position = game.get("boss").global_position + Vector3(0, -1.1, -3.0)
+		game.set("echo_cooldown", 0.0)
+		game.call("_pulse_echo")
+		if not _check(game.get("boss_vulnerability_timer") > 0.0, "ECHO exposes the guardian core"):
+			return
+		game.call("_try_interact")
+		if not _check(game.get("boss_health") == expected_health, "guardian armor layer reduced to %d" % expected_health):
+			return
+
+	if not _check(game.get("boss_defeated") and not game.get("boss_active"), "defeating the guardian unlocks the reactor console"):
+		return
+	if not _check(game.get("reactor_console").visible, "reactor shutdown console appears after the boss"):
+		return
+	game.get("player").global_position = game.get("reactor_console").global_position + Vector3(0, 0.95, 2.0)
+	game.call("_try_interact")
+	if not _check(game.get("game_state") == "won", "using the reactor console completes the final mission"):
+		return
+	if not _check(game.get("message_label").text.contains("СКРЫТАЯ КОНЦОВКА"), "all archive fragments unlock the secret ending after the final boss"):
 		return
 
 	game.call("_restart_game")
