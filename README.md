@@ -9,6 +9,8 @@ A stylized third-person winter exploration prototype for Android, built with Uni
 - On-screen virtual joystick and jump button for touch devices.
 - Procedurally created snowy clearing, pine forest, distant mountains, frozen pond and a warm cabin.
 - Real-time falling snow particles.
+- Five glowing, rotating ice crystals to collect.
+- Cabin lantern lights up when all five crystals are collected.
 - Main menu and mobile HUD generated at runtime.
 
 ## Open the project
@@ -30,4 +32,4 @@ The repository contains the Unity source project, not a prebuilt APK. A Unity Ed
 
 ## Next development stage
 
-Add objectives and collectible ice crystals, sound design, character animation, a larger explorable map, settings and graphics presets, then profile performance on a real Android device.
+Next: add sound design, character animation, a larger explorable map, settings and graphics presets, then profile performance on a real Android device.
