@@ -17,10 +17,20 @@ public sealed class SnowfallBootstrap : MonoBehaviour
     private Material snowMaterial, darkPineMaterial, lightPineMaterial, woodMaterial;
     private Mesh coneMesh;
     private bool gameStarted;
+    private bool isPaused;
+    private SnowfallAudioManager audioManager;
+    private GameObject pausePanel;
+    private Text soundButtonText;
+    private Text qualityButtonText;
 
     private void Awake()
     {
         Instance = this;
+        crystalsFound = SnowfallProgress.CountCollected(CrystalsRequired);
+        audioManager = gameObject.AddComponent<SnowfallAudioManager>();
+        int savedQuality = SnowfallProgress.SavedQuality;
+        if (savedQuality >= 0 && savedQuality < QualitySettings.names.Length)
+            QualitySettings.SetQualityLevel(savedQuality, true);
         Application.targetFrameRate = 60;
         Screen.orientation = ScreenOrientation.LandscapeLeft;
         Screen.autorotateToPortrait = false;
@@ -30,11 +40,19 @@ public sealed class SnowfallBootstrap : MonoBehaviour
         CreateEnvironment();
         CreatePlayer();
         CreateInterface();
+        UpdateQuestLabel();
+        ApplyQuestRewardIfComplete();
     }
 
     private void Update()
     {
-        if (gameStarted && snowfall != null && player != null)
+        if (gameStarted && Input.GetKeyDown(KeyCode.Escape))
+        {
+            if (isPaused) ResumeGame();
+            else PauseGame();
+        }
+
+        if (gameStarted && !isPaused && snowfall != null && player != null)
             snowfall.transform.position = player.transform.position + Vector3.up * 13f;
     }
 
@@ -261,12 +279,17 @@ public sealed class SnowfallBootstrap : MonoBehaviour
 
         for (int i = 0; i < locations.Length; i++)
         {
+            if (SnowfallProgress.IsCrystalCollected(i)) continue;
             GameObject crystal = CreateVisual(PrimitiveType.Sphere, "Ice Crystal " + (i + 1),
                 locations[i], new Vector3(0.62f, 0.9f, 0.62f), crystalMaterial);
             SphereCollider trigger = crystal.AddComponent<SphereCollider>();
             trigger.isTrigger = true;
             trigger.radius = 1.25f;
-            crystal.AddComponent<SnowfallCollectible>();
+            Rigidbody body = crystal.AddComponent<Rigidbody>();
+            body.isKinematic = true;
+            body.useGravity = false;
+            SnowfallCollectible collectible = crystal.AddComponent<SnowfallCollectible>();
+            collectible.Initialize(i);
         }
     }
 
@@ -397,26 +420,109 @@ public sealed class SnowfallBootstrap : MonoBehaviour
             new Color(0.86f, 0.94f, 1f, 0.85f), TextAnchor.MiddleLeft,
             Vector2.zero, new Vector2(45f, 24f), new Vector2(340f, 42f), FontStyle.Normal);
         hintText.text = "Собери 5 ледяных кристаллов";
+        Button pauseButton = CreateButton(hudPanel.transform, "ПАУЗА",
+            new Vector2(1f, 1f), new Vector2(190f, 82f), new Vector2(-135f, -85f));
+        pauseButton.onClick.AddListener(PauseGame);
+
+        pausePanel = CreatePanel("Pause and Settings", canvasObject.transform, new Color(0.015f, 0.045f, 0.075f, 0.88f));
+        CreateLabel(pausePanel.transform, "ПАУЗА", 76, Color.white, TextAnchor.MiddleCenter,
+            new Vector2(0.5f, 0.75f), Vector2.zero, new Vector2(700f, 115f), FontStyle.Bold);
+        Button resumeButton = CreateButton(pausePanel.transform, "ПРОДОЛЖИТЬ",
+            new Vector2(0.5f, 0.56f), new Vector2(420f, 90f));
+        resumeButton.onClick.AddListener(ResumeGame);
+        Button soundButton = CreateButton(pausePanel.transform, "ЗВУК",
+            new Vector2(0.5f, 0.41f), new Vector2(420f, 82f));
+        soundButtonText = soundButton.GetComponentInChildren<Text>();
+        soundButton.onClick.AddListener(ToggleSound);
+        Button graphicsButton = CreateButton(pausePanel.transform, "ГРАФИКА",
+            new Vector2(0.5f, 0.27f), new Vector2(420f, 82f));
+        qualityButtonText = graphicsButton.GetComponentInChildren<Text>();
+        graphicsButton.onClick.AddListener(ToggleGraphics);
+
         hudPanel.SetActive(false);
+        pausePanel.SetActive(false);
     }
 
-    public void CollectCrystal()
+    public void CollectCrystal(int crystalId)
     {
-        if (crystalsFound >= CrystalsRequired) return;
-        crystalsFound++;
+        if (!SnowfallProgress.MarkCrystalCollected(crystalId)) return;
+        crystalsFound = SnowfallProgress.CountCollected(CrystalsRequired);
+        if (audioManager != null)
+        {
+            if (crystalsFound >= CrystalsRequired) audioManager.PlayComplete();
+            else audioManager.PlayCollect();
+        }
+        UpdateQuestLabel();
+        ApplyQuestRewardIfComplete();
+    }
+
+    private void UpdateQuestLabel()
+    {
+        if (hintText == null) return;
         if (crystalsFound >= CrystalsRequired)
-        {
-            hintText.text = "Все кристаллы собраны! Хижина сияет";
-            if (cabinLight != null)
-            {
-                cabinLight.intensity = 5.5f;
-                cabinLight.range = 17f;
-            }
-        }
+            hintText.text = "Кристаллы собраны! Хижина снова светится";
+        else if (crystalsFound == 0)
+            hintText.text = "Собери 5 ледяных кристаллов";
         else
-        {
             hintText.text = "Ледяные кристаллы: " + crystalsFound + "/" + CrystalsRequired;
+    }
+
+    private void ApplyQuestRewardIfComplete()
+    {
+        if (crystalsFound < CrystalsRequired || cabinLight == null) return;
+        cabinLight.intensity = 5.5f;
+        cabinLight.range = 17f;
+    }
+
+    private void PauseGame()
+    {
+        if (!gameStarted || isPaused) return;
+        isPaused = true;
+        Time.timeScale = 0f;
+        UpdatePauseLabels();
+        pausePanel.SetActive(true);
+    }
+
+    private void ResumeGame()
+    {
+        isPaused = false;
+        Time.timeScale = 1f;
+        if (pausePanel != null) pausePanel.SetActive(false);
+    }
+
+    private void ToggleSound()
+    {
+        if (audioManager != null) audioManager.SetMuted(!audioManager.IsMuted);
+        UpdatePauseLabels();
+    }
+
+    private void ToggleGraphics()
+    {
+        int qualityCount = QualitySettings.names.Length;
+        if (qualityCount == 0) return;
+        int nextQuality = (QualitySettings.GetQualityLevel() + 1) % qualityCount;
+        QualitySettings.SetQualityLevel(nextQuality, true);
+        SnowfallProgress.SaveQuality(nextQuality);
+        UpdatePauseLabels();
+    }
+
+    private void UpdatePauseLabels()
+    {
+        if (soundButtonText != null)
+            soundButtonText.text = audioManager != null && audioManager.IsMuted ? "ЗВУК: ВЫКЛ" : "ЗВУК: ВКЛ";
+        if (qualityButtonText != null)
+        {
+            string quality = QualitySettings.names.Length > 0
+                ? QualitySettings.names[QualitySettings.GetQualityLevel()]
+                : "СТАНДАРТ";
+            qualityButtonText.text = "ГРАФИКА: " + quality;
         }
+    }
+
+    private void OnDestroy()
+    {
+        Time.timeScale = 1f;
+        if (Instance == this) Instance = null;
     }
 
     private GameObject CreatePanel(string objectName, Transform parent, Color color)
@@ -484,6 +590,6 @@ public sealed class SnowfallBootstrap : MonoBehaviour
         menuPanel.SetActive(false);
         hudPanel.SetActive(true);
         player.SetCanMove(true);
-        if (hintText != null) hintText.text = "Собери 5 ледяных кристаллов";
+        UpdateQuestLabel();
     }
 }
