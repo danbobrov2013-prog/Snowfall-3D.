@@ -9,6 +9,7 @@ public sealed class SnowfallPlayerController : MonoBehaviour
 
     private CharacterController character;
     private SnowfallMobileControls mobileControls;
+    private SnowfallPlayerAnimation playerAnimation;
     private float verticalSpeed;
     private bool canMove;
     private bool jumpRequested;
@@ -16,6 +17,7 @@ public sealed class SnowfallPlayerController : MonoBehaviour
     private void Awake()
     {
         character = GetComponent<CharacterController>();
+        playerAnimation = GetComponent<SnowfallPlayerAnimation>();
         mobileControls = FindObjectOfType<SnowfallMobileControls>();
     }
 
@@ -61,6 +63,8 @@ public sealed class SnowfallPlayerController : MonoBehaviour
         jumpRequested = false;
         verticalSpeed += Physics.gravity.y * Time.deltaTime;
         character.Move((direction * moveSpeed + Vector3.up * verticalSpeed) * Time.deltaTime);
+
+        if (playerAnimation != null) playerAnimation.SetMovementAmount(input.magnitude);
 
         if (direction.sqrMagnitude > 0.015f)
         {
