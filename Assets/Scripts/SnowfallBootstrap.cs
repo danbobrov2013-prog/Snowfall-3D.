@@ -6,7 +6,10 @@ public sealed class SnowfallBootstrap : MonoBehaviour
 {
     public static SnowfallBootstrap Instance { get; private set; }
     private const int CrystalsRequired = 5;
+    private const int BonusSnowflakesRequired = 3;
     private int crystalsFound;
+    private int snowflakesFound;
+    private bool bonusRewardCreated;
     private Light cabinLight;
     private Transform cabinDoorPivot;
     private ParticleSystem chimneySmoke;
@@ -34,6 +37,7 @@ public sealed class SnowfallBootstrap : MonoBehaviour
     private Text qualityButtonText;
     private Text compassText;
     private Text crystalCountText;
+    private Text snowflakeCountText;
     private Text sprintButtonText;
     private bool sprintEnabled;
     private readonly Vector3[] crystalLocations =
@@ -45,10 +49,18 @@ public sealed class SnowfallBootstrap : MonoBehaviour
         new Vector3(22f, 1.1f, -24f)
     };
 
+    private readonly Vector3[] bonusSnowflakeLocations =
+    {
+        new Vector3(-39f, 1.25f, -27f),
+        new Vector3(40f, 1.25f, -18f),
+        new Vector3(-36f, 1.25f, 36f)
+    };
+
     private void Awake()
     {
         Instance = this;
         crystalsFound = SnowfallProgress.CountCollected(CrystalsRequired);
+        snowflakesFound = SnowfallProgress.CountSnowflakes(BonusSnowflakesRequired);
         audioManager = gameObject.AddComponent<SnowfallAudioManager>();
         int savedQuality = SnowfallProgress.SavedQuality;
         if (savedQuality >= 0 && savedQuality < QualitySettings.names.Length)
@@ -64,6 +76,7 @@ public sealed class SnowfallBootstrap : MonoBehaviour
         CreateInterface();
         UpdateQuestLabel();
         ApplyQuestRewardIfComplete();
+        ApplyBonusRewardIfComplete();
     }
 
     private void Update()
@@ -145,6 +158,7 @@ public sealed class SnowfallBootstrap : MonoBehaviour
         CreateCabin(new Vector3(13f, 0f, 13f));
         CreateFrozenPond(new Vector3(-13f, 0.025f, 12f));
         CreateCrystals();
+        CreateBonusSnowflakes();
         CreateSnowfall();
 
         weatherController = gameObject.AddComponent<SnowfallWeatherController>();
@@ -402,6 +416,62 @@ public sealed class SnowfallBootstrap : MonoBehaviour
         }
     }
 
+    private void CreateBonusSnowflakes()
+    {
+        Material flakeMaterial = MakeMaterial(new Color(0.60f, 0.94f, 1f), 0.86f);
+        if (flakeMaterial.HasProperty("_EmissionColor"))
+        {
+            flakeMaterial.EnableKeyword("_EMISSION");
+            flakeMaterial.SetColor("_EmissionColor", new Color(0.25f, 0.84f, 1f) * 2.2f);
+        }
+
+        for (int i = 0; i < bonusSnowflakeLocations.Length; i++)
+        {
+            if (SnowfallProgress.IsSnowflakeCollected(i)) continue;
+            GameObject snowflake = new GameObject("Bonus Snowflake " + (i + 1));
+            snowflake.transform.position = bonusSnowflakeLocations[i];
+
+            SphereCollider trigger = snowflake.AddComponent<SphereCollider>();
+            trigger.isTrigger = true;
+            trigger.radius = 1.05f;
+            Rigidbody body = snowflake.AddComponent<Rigidbody>();
+            body.isKinematic = true;
+            body.useGravity = false;
+
+            for (int arm = 0; arm < 3; arm++)
+            {
+                float angle = arm * 60f;
+                CreateSnowflakePiece(snowflake.transform, Vector3.zero, angle,
+                    new Vector3(0.13f, 1.12f, 0.13f), flakeMaterial);
+                CreateSnowflakePiece(snowflake.transform, new Vector3(0f, 0.29f, 0f),
+                    angle + 42f, new Vector3(0.075f, 0.36f, 0.075f), flakeMaterial);
+                CreateSnowflakePiece(snowflake.transform, new Vector3(0f, -0.29f, 0f),
+                    angle - 42f, new Vector3(0.075f, 0.36f, 0.075f), flakeMaterial);
+            }
+
+            GameObject center = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            center.name = "Snowflake Center";
+            center.transform.SetParent(snowflake.transform, false);
+            center.transform.localScale = new Vector3(0.27f, 0.27f, 0.27f);
+            center.GetComponent<Renderer>().sharedMaterial = flakeMaterial;
+            Destroy(center.GetComponent<Collider>());
+            snowflake.AddComponent<SnowfallBonusSnowflake>().Initialize(i);
+        }
+    }
+
+    private void CreateSnowflakePiece(Transform parent, Vector3 localPosition,
+        float angle, Vector3 localScale, Material material)
+    {
+        GameObject piece = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        piece.name = "Snowflake Arm";
+        piece.transform.SetParent(parent, false);
+        piece.transform.localPosition = localPosition;
+        piece.transform.localRotation = Quaternion.Euler(0f, 0f, angle);
+        piece.transform.localScale = localScale;
+        piece.GetComponent<Renderer>().sharedMaterial = material;
+        Destroy(piece.GetComponent<Collider>());
+    }
+
     private void CreateSnowfall()
     {
         GameObject snowObject = new GameObject("Falling Snow");
@@ -562,6 +632,9 @@ public sealed class SnowfallBootstrap : MonoBehaviour
         crystalCountText = CreateLabel(hudPanel.transform, "КРИСТАЛЛЫ 0/5", 23,
             Color.white, TextAnchor.MiddleLeft, new Vector2(0f, 1f),
             new Vector2(45f, -75f), new Vector2(420f, 58f), FontStyle.Bold);
+        snowflakeCountText = CreateLabel(hudPanel.transform, "СНЕЖИНКИ 0/3 • БОНУС", 20,
+            new Color(0.70f, 0.91f, 1f), TextAnchor.MiddleLeft, new Vector2(0f, 1f),
+            new Vector2(45f, -128f), new Vector2(470f, 48f), FontStyle.Bold);
         Button sprintButton = CreateButton(hudPanel.transform, "БЕГ: ВЫКЛ",
             new Vector2(1f, 0f), new Vector2(190f, 88f), new Vector2(-190f, 315f));
         sprintButtonText = sprintButton.GetComponentInChildren<Text>();
@@ -614,13 +687,19 @@ public sealed class SnowfallBootstrap : MonoBehaviour
     private void UpdateQuestLabel()
     {
         if (hintText == null) return;
-        if (crystalCountText != null) crystalCountText.text = "КРИСТАЛЛЫ " + crystalsFound + "/" + CrystalsRequired;
-        if (crystalsFound >= CrystalsRequired)
-            hintText.text = "Кристаллы собраны! Хижина снова светится";
-        else if (crystalsFound == 0)
-            hintText.text = "Собери 5 ледяных кристаллов";
+        if (crystalCountText != null)
+            crystalCountText.text = "КРИСТАЛЛЫ " + crystalsFound + "/" + CrystalsRequired;
+        if (snowflakeCountText != null)
+            snowflakeCountText.text = "СНЕЖИНКИ " + snowflakesFound + "/" + BonusSnowflakesRequired + " • БОНУС";
+
+        if (crystalsFound < CrystalsRequired)
+            hintText.text = crystalsFound == 0
+                ? "Собери 5 ледяных кристаллов"
+                : "Ледяные кристаллы: " + crystalsFound + "/" + CrystalsRequired;
+        else if (snowflakesFound < BonusSnowflakesRequired)
+            hintText.text = "Основная цель выполнена! Найди 3 бонусные снежинки";
         else
-            hintText.text = "Ледяные кристаллы: " + crystalsFound + "/" + CrystalsRequired;
+            hintText.text = "Все задания выполнены! Полярный маяк сияет у хижины";
     }
 
     private void ApplyQuestRewardIfComplete()
@@ -630,6 +709,63 @@ public sealed class SnowfallBootstrap : MonoBehaviour
         cabinLight.range = 17f;
         if (cabinInteraction != null)
             cabinInteraction.SetLanternBaseIntensity(cabinLight.intensity);
+    }
+
+    public void CollectBonusSnowflake(int snowflakeId)
+    {
+        if (!SnowfallProgress.MarkSnowflakeCollected(snowflakeId)) return;
+        snowflakesFound = SnowfallProgress.CountSnowflakes(BonusSnowflakesRequired);
+        if (audioManager != null)
+        {
+            if (snowflakesFound >= BonusSnowflakesRequired) audioManager.PlayComplete();
+            else audioManager.PlayCollect();
+        }
+        UpdateQuestLabel();
+        ApplyBonusRewardIfComplete();
+    }
+
+    private void ApplyBonusRewardIfComplete()
+    {
+        if (snowflakesFound < BonusSnowflakesRequired || bonusRewardCreated) return;
+        bonusRewardCreated = true;
+        GameObject beacon = new GameObject("Unlocked Aurora Beacon");
+        beacon.transform.position = new Vector3(13f, 5.0f, 13f);
+
+        Material auroraMaterial = MakeMaterial(new Color(0.36f, 0.88f, 1f), 0.92f);
+        if (auroraMaterial.HasProperty("_EmissionColor"))
+        {
+            auroraMaterial.EnableKeyword("_EMISSION");
+            auroraMaterial.SetColor("_EmissionColor", new Color(0.18f, 0.78f, 1f) * 3f);
+        }
+        GameObject core = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        core.name = "Aurora Beacon Core";
+        core.transform.SetParent(beacon.transform, false);
+        core.transform.localScale = new Vector3(0.72f, 0.72f, 0.72f);
+        core.GetComponent<Renderer>().sharedMaterial = auroraMaterial;
+        Destroy(core.GetComponent<Collider>());
+
+        Light beaconLight = beacon.AddComponent<Light>();
+        beaconLight.type = LightType.Point;
+        beaconLight.color = new Color(0.28f, 0.82f, 1f);
+        beaconLight.intensity = 2.8f;
+        beaconLight.range = 13f;
+
+        GameObject glowObject = new GameObject("Aurora Beacon Particles");
+        glowObject.transform.SetParent(beacon.transform, false);
+        ParticleSystem particles = glowObject.AddComponent<ParticleSystem>();
+        ParticleSystem.MainModule main = particles.main;
+        main.loop = true;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(1.2f, 2.1f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(0.12f, 0.42f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.055f, 0.14f);
+        main.startColor = new Color(0.35f, 0.9f, 1f, 0.78f);
+        main.maxParticles = 80;
+        ParticleSystem.EmissionModule emission = particles.emission;
+        emission.rateOverTime = 18f;
+        ParticleSystem.ShapeModule shape = particles.shape;
+        shape.shapeType = ParticleSystemShapeType.Sphere;
+        shape.radius = 0.62f;
+        particles.Play();
     }
 
     private void ToggleSprint()
@@ -642,12 +778,18 @@ public sealed class SnowfallBootstrap : MonoBehaviour
     private void UpdateCompass()
     {
         if (compassText == null || player == null) return;
+        bool bonusQuestActive = crystalsFound >= CrystalsRequired;
+        Vector3[] targets = bonusQuestActive ? bonusSnowflakeLocations : crystalLocations;
         int nearestId = -1;
         float nearestDistance = float.MaxValue;
-        for (int i = 0; i < crystalLocations.Length; i++)
+
+        for (int i = 0; i < targets.Length; i++)
         {
-            if (SnowfallProgress.IsCrystalCollected(i)) continue;
-            float distance = Vector3.Distance(player.transform.position, crystalLocations[i]);
+            bool alreadyCollected = bonusQuestActive
+                ? SnowfallProgress.IsSnowflakeCollected(i)
+                : SnowfallProgress.IsCrystalCollected(i);
+            if (alreadyCollected) continue;
+            float distance = Vector3.Distance(player.transform.position, targets[i]);
             if (distance < nearestDistance)
             {
                 nearestDistance = distance;
@@ -657,18 +799,22 @@ public sealed class SnowfallBootstrap : MonoBehaviour
 
         if (nearestId < 0)
         {
-            compassText.text = "✦ ВСЕ КРИСТАЛЛЫ НАЙДЕНЫ ✦";
+            compassText.text = bonusQuestActive
+                ? "✦ ВСЕ СНЕЖИНКИ НАЙДЕНЫ ✦"
+                : "✦ ВСЕ КРИСТАЛЛЫ НАЙДЕНЫ ✦";
             return;
         }
 
-        Vector3 direction = crystalLocations[nearestId] - player.transform.position;
+        Vector3 direction = targets[nearestId] - player.transform.position;
         direction.y = 0f;
         float angle = Vector3.SignedAngle(player.transform.forward, direction.normalized, Vector3.up);
         string arrow = Mathf.Abs(angle) < 22f ? "↑" : (angle > 0f ? "↗" : "↖");
         if (angle > 55f) arrow = "→";
         if (angle < -55f) arrow = "←";
         if (angle > 135f || angle < -135f) arrow = "↓";
-        compassText.text = "БЛИЖАЙШИЙ КРИСТАЛЛ  " + arrow + "  " + Mathf.RoundToInt(nearestDistance) + " м";
+        string targetName = bonusQuestActive ? "СНЕЖИНКА" : "КРИСТАЛЛ";
+        compassText.text = "БЛИЖАЙШИЙ " + targetName + "  " + arrow
+            + "  " + Mathf.RoundToInt(nearestDistance) + " м";
     }
 
     private void PauseGame()

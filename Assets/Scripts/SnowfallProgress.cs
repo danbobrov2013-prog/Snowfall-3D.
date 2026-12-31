@@ -3,6 +3,7 @@ using UnityEngine;
 public static class SnowfallProgress
 {
     private const string CrystalKeyPrefix = "Snowfall3D_Crystal_";
+    private const string SnowflakeKeyPrefix = "Snowfall3D_Snowflake_";
     private const string SoundKey = "Snowfall3D_Muted";
     private const string QualityKey = "Snowfall3D_Quality";
 
@@ -24,6 +25,27 @@ public static class SnowfallProgress
         int count = 0;
         for (int i = 0; i < total; i++)
             if (IsCrystalCollected(i)) count++;
+        return count;
+    }
+
+    public static bool IsSnowflakeCollected(int snowflakeId)
+    {
+        return PlayerPrefs.GetInt(SnowflakeKeyPrefix + snowflakeId, 0) == 1;
+    }
+
+    public static bool MarkSnowflakeCollected(int snowflakeId)
+    {
+        if (IsSnowflakeCollected(snowflakeId)) return false;
+        PlayerPrefs.SetInt(SnowflakeKeyPrefix + snowflakeId, 1);
+        PlayerPrefs.Save();
+        return true;
+    }
+
+    public static int CountSnowflakes(int total)
+    {
+        int count = 0;
+        for (int i = 0; i < total; i++)
+            if (IsSnowflakeCollected(i)) count++;
         return count;
     }
 
@@ -52,7 +74,10 @@ public static class SnowfallProgress
     public static void ResetProgress(int total)
     {
         for (int i = 0; i < total; i++)
+        {
             PlayerPrefs.DeleteKey(CrystalKeyPrefix + i);
+            PlayerPrefs.DeleteKey(SnowflakeKeyPrefix + i);
+        }
         PlayerPrefs.Save();
     }
 }

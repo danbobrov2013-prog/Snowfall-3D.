@@ -18,6 +18,7 @@ REQUIRED_FILES = (
     "Assets/Scripts/SnowfallAudioManager.cs",
     "Assets/Scripts/SnowfallMobileControls.cs",
     "Assets/Scripts/SnowfallProgress.cs",
+    "Assets/Scripts/SnowfallBonusSnowflake.cs",
     "Packages/manifest.json",
     "ProjectSettings/ProjectVersion.txt",
 )

@@ -10,7 +10,8 @@ A stylized third-person winter exploration game prototype for Android, built wit
 - Procedural winter wind ambience that grows stronger during storms.
 - Procedural snow-crunch footsteps with a faster cadence while sprinting.
 - Five glowing, animated ice crystals to find.
-- Crystal progress is saved on the device. Collected crystals stay collected after restarting the game.
+- Three optional glowing snowflakes unlock a polar-light beacon beside the cabin.
+- Crystal and bonus snowflake progress is saved on the device and survives restarts.
 - A lantern lights up when all five crystals have been found.
 - Procedural walk cycle for the character.
 - Mobile joystick, touch-drag camera look, jump button, live weather status and pause menu.
@@ -90,6 +91,15 @@ Important: this repository contains the Unity source project and the APK build w
 - Sprinting changes the step cadence and increases the footstep intensity.
 - Footsteps share the global sound mute setting.
 
+## Stage 9 — bonus snowflake quest and aurora beacon
+
+- Added three optional glowing snowflakes in remote parts of the forest.
+- Bonus snowflakes have their own HUD counter and are saved between game sessions.
+- The compass switches to the bonus objective after all five main crystals are collected.
+- Finding all three bonus snowflakes unlocks a glowing aurora beacon and particles above the cabin.
+- The reset-progress helper now clears both main and bonus collectible progress.
+- Added source preflight coverage for the new collectible script.
+
 ## Build troubleshooting
 
 A green secret-presence check only confirms that the three GitHub secret fields are non-empty. Each secret has two separate parts: its **Name** is exactly UNITY_LICENSE, UNITY_EMAIL or UNITY_PASSWORD; its **Secret** (value) must be the actual license-file text, account email or account password. Do not type the secret name into its value field. If Unity reports HTTP 401 during activation, verify that UNITY_EMAIL is the email for the same Unity account that owns the Personal license, UNITY_PASSWORD is that Unity account's actual password, and UNITY_LICENSE contains the full contents of the activated Unity_lic.ulf file. If the account is normally accessed through Google, GameCI documents that a separate Unity account password may be needed. Never paste passwords or license contents into chat or commit them to the repository.
@@ -105,4 +115,4 @@ A green secret-presence check only confirms that the three GitHub secret fields 
 
 ## Development roadmap
 
-Next stages: add improved character and environment assets, interactive cabin details, more objectives, and performance testing on a real Android device.
+Next stages: add improved character and environment assets, expand winter exploration, and perform performance testing on a real Android device.
