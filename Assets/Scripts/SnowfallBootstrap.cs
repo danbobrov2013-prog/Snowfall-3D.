@@ -4,6 +4,10 @@ using UnityEngine.EventSystems;
 
 public sealed class SnowfallBootstrap : MonoBehaviour
 {
+    public static SnowfallBootstrap Instance { get; private set; }
+    private const int CrystalsRequired = 5;
+    private int crystalsFound;
+    private Light cabinLight;
     private SnowfallPlayerController player;
     private SnowfallMobileControls mobileControls;
     private ParticleSystem snowfall;
@@ -16,6 +20,7 @@ public sealed class SnowfallBootstrap : MonoBehaviour
 
     private void Awake()
     {
+        Instance = this;
         Application.targetFrameRate = 60;
         Screen.orientation = ScreenOrientation.LandscapeLeft;
         Screen.autorotateToPortrait = false;
@@ -85,6 +90,7 @@ public sealed class SnowfallBootstrap : MonoBehaviour
         CreateForest();
         CreateCabin(new Vector3(13f, 0f, 13f));
         CreateFrozenPond(new Vector3(-13f, 0.025f, 12f));
+        CreateCrystals();
         CreateSnowfall();
     }
 
@@ -211,6 +217,7 @@ public sealed class SnowfallBootstrap : MonoBehaviour
         glow.color = new Color(1f, 0.62f, 0.28f);
         glow.intensity = 2.2f;
         glow.range = 8f;
+        cabinLight = glow;
     }
 
     private void CreateRoofPiece(Transform parent, Vector3 localPosition, float angle, Material material)
@@ -232,6 +239,35 @@ public sealed class SnowfallBootstrap : MonoBehaviour
         pond.transform.rotation = Quaternion.Euler(0f, -18f, 0f);
         CreateVisual(PrimitiveType.Sphere, "Snowy Pond Edge", position + new Vector3(0f, 0.02f, 2.2f),
             new Vector3(8.5f, 0.22f, 1.1f), snowMaterial);
+    }
+
+    private void CreateCrystals()
+    {
+        Material crystalMaterial = MakeMaterial(new Color(0.34f, 0.88f, 1f), 0.82f);
+        if (crystalMaterial.HasProperty("_EmissionColor"))
+        {
+            crystalMaterial.EnableKeyword("_EMISSION");
+            crystalMaterial.SetColor("_EmissionColor", new Color(0.18f, 0.72f, 1f) * 1.8f);
+        }
+
+        Vector3[] locations =
+        {
+            new Vector3(-19f, 1.1f, -9f),
+            new Vector3(-31f, 1.1f, 15f),
+            new Vector3(4f, 1.1f, 29f),
+            new Vector3(31f, 1.1f, 2f),
+            new Vector3(22f, 1.1f, -24f)
+        };
+
+        for (int i = 0; i < locations.Length; i++)
+        {
+            GameObject crystal = CreateVisual(PrimitiveType.Sphere, "Ice Crystal " + (i + 1),
+                locations[i], new Vector3(0.62f, 0.9f, 0.62f), crystalMaterial);
+            SphereCollider trigger = crystal.AddComponent<SphereCollider>();
+            trigger.isTrigger = true;
+            trigger.radius = 1.25f;
+            crystal.AddComponent<SnowfallCollectible>();
+        }
     }
 
     private void CreateSnowfall()
@@ -360,7 +396,27 @@ public sealed class SnowfallBootstrap : MonoBehaviour
         CreateLabel(hudPanel.transform, "ДЖОЙСТИК — ДВИЖЕНИЕ", 18,
             new Color(0.86f, 0.94f, 1f, 0.85f), TextAnchor.MiddleLeft,
             Vector2.zero, new Vector2(45f, 24f), new Vector2(340f, 42f), FontStyle.Normal);
+        hintText.text = "Собери 5 ледяных кристаллов";
         hudPanel.SetActive(false);
+    }
+
+    public void CollectCrystal()
+    {
+        if (crystalsFound >= CrystalsRequired) return;
+        crystalsFound++;
+        if (crystalsFound >= CrystalsRequired)
+        {
+            hintText.text = "Все кристаллы собраны! Хижина сияет";
+            if (cabinLight != null)
+            {
+                cabinLight.intensity = 5.5f;
+                cabinLight.range = 17f;
+            }
+        }
+        else
+        {
+            hintText.text = "Ледяные кристаллы: " + crystalsFound + "/" + CrystalsRequired;
+        }
     }
 
     private GameObject CreatePanel(string objectName, Transform parent, Color color)
