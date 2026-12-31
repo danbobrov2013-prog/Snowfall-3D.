@@ -1,8 +1,8 @@
 using UnityEngine;
 
 /// <summary>
-/// Drives a lightweight calm-snowfall / snowstorm cycle without external assets.
-/// The cycle pauses with the game so the weather HUD stays in sync.
+/// Drives calm snowfall and snowstorms, including changing wind ambience.
+/// Weather changes stop while the game is paused and restore scene settings on teardown.
 /// </summary>
 public sealed class SnowfallWeatherController : MonoBehaviour
 {
@@ -13,6 +13,7 @@ public sealed class SnowfallWeatherController : MonoBehaviour
     private ParticleSystem snowfall;
     private Light winterSun;
     private Camera worldCamera;
+    private SnowfallAudioManager audioManager;
     private bool isRunning;
     private float cycleTime;
     private float stormBlend;
@@ -25,6 +26,10 @@ public sealed class SnowfallWeatherController : MonoBehaviour
     private Color stormBackground = new Color(0.31f, 0.43f, 0.53f);
     private float clearSunIntensity;
     private float clearFogDensity;
+    private bool previousFogEnabled;
+    private FogMode previousFogMode;
+    private Color previousFogColor;
+    private float previousFogDensity;
 
     public string StatusLabel
     {
@@ -41,6 +46,7 @@ public sealed class SnowfallWeatherController : MonoBehaviour
         snowfall = snow;
         winterSun = sun;
         worldCamera = sceneCamera;
+        audioManager = FindObjectOfType<SnowfallAudioManager>();
 
         clearAmbient = RenderSettings.ambientLight;
         clearFogDensity = 0.0025f;
@@ -48,6 +54,11 @@ public sealed class SnowfallWeatherController : MonoBehaviour
         clearBackground = worldCamera != null
             ? worldCamera.backgroundColor
             : new Color(0.48f, 0.70f, 0.84f);
+
+        previousFogEnabled = RenderSettings.fog;
+        previousFogMode = RenderSettings.fogMode;
+        previousFogColor = RenderSettings.fogColor;
+        previousFogDensity = RenderSettings.fogDensity;
 
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.ExponentialSquared;
@@ -95,6 +106,8 @@ public sealed class SnowfallWeatherController : MonoBehaviour
 
     private void ApplyWeather(float intensity)
     {
+        intensity = Mathf.Clamp01(intensity);
+
         if (snowfall != null)
         {
             ParticleSystem.EmissionModule emission = snowfall.emission;
@@ -121,10 +134,25 @@ public sealed class SnowfallWeatherController : MonoBehaviour
 
         if (worldCamera != null)
             worldCamera.backgroundColor = Color.Lerp(clearBackground, stormBackground, intensity);
+
+        if (audioManager != null)
+            audioManager.SetWeatherIntensity(intensity);
     }
 
     private void OnDestroy()
     {
-        RenderSettings.fog = false;
+        if (audioManager != null)
+            audioManager.SetWeatherIntensity(0f);
+
+        RenderSettings.ambientLight = clearAmbient;
+        RenderSettings.fog = previousFogEnabled;
+        RenderSettings.fogMode = previousFogMode;
+        RenderSettings.fogColor = previousFogColor;
+        RenderSettings.fogDensity = previousFogDensity;
+
+        if (winterSun != null)
+            winterSun.intensity = clearSunIntensity;
+        if (worldCamera != null)
+            worldCamera.backgroundColor = clearBackground;
     }
 }

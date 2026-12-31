@@ -7,12 +7,13 @@ A stylized third-person winter exploration game prototype for Android, built wit
 - Landscape Android orientation and a third-person winter explorer.
 - Snowy clearing, low-poly pine forest, distant mountains, frozen pond and a warm cabin.
 - Real-time snowfall particles with calm weather and changing snowstorms.
+- Procedural winter wind ambience that grows stronger during storms.
 - Five glowing, animated ice crystals to find.
 - Crystal progress is saved on the device. Collected crystals stay collected after restarting the game.
 - A lantern lights up when all five crystals have been found.
 - Procedural walk cycle for the character.
 - Mobile joystick, touch-drag camera look, jump button, live weather status and pause menu.
-- Sound effects with a mute toggle.
+- Generated crystal and quest-complete sound effects with a mute toggle for all game audio.
 - Quality preset toggle, saved between launches.
 
 ## Open the Unity project
@@ -62,7 +63,14 @@ Important: this repository contains the Unity source project and the APK build w
 - Winter lighting, fog and distant visibility change with the weather.
 - A weather label in the HUD reports calm snow, building wind or a strong snowstorm.
 - Weather pauses and resumes together with the game pause menu.
-- Added a source-validation requirement for the weather controller.
+
+## Stage 6 — reactive winter ambience and cleanup
+
+- Added a generated, looping winter-wind ambience with no external audio asset dependency.
+- Wind volume and pitch react to the storm intensity.
+- The existing sound toggle mutes both wind ambience and crystal sound effects.
+- Weather teardown now restores the previous fog, ambient lighting, sun intensity and camera background instead of leaving modified scene settings behind.
+- Source validation continues to run before every Android build.
 
 ## Project structure
 
@@ -75,4 +83,4 @@ Important: this repository contains the Unity source project and the APK build w
 
 ## Development roadmap
 
-Next stages: add improved character and environment assets, ambient winter audio, interactive cabin details, more objectives, and performance testing on a real Android device.
+Next stages: add improved character and environment assets, interactive cabin details, more objectives, and performance testing on a real Android device.
