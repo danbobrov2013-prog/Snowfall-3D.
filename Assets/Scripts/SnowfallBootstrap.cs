@@ -10,6 +10,7 @@ public sealed class SnowfallBootstrap : MonoBehaviour
     private Light cabinLight;
     private SnowfallPlayerController player;
     private SnowfallMobileControls mobileControls;
+    private SnowfallCameraFollow cameraFollow;
     private ParticleSystem snowfall;
     private GameObject menuPanel;
     private GameObject hudPanel;
@@ -366,9 +367,9 @@ public sealed class SnowfallBootstrap : MonoBehaviour
         animation.Configure(leftArm.transform, rightArm.transform, leftLeg.transform, rightLeg.transform);
         player = playerObject.AddComponent<SnowfallPlayerController>();
         Camera.main.transform.position = new Vector3(0f, 6.5f, -10f);
-        SnowfallCameraFollow follow = Camera.main.gameObject.AddComponent<SnowfallCameraFollow>();
-        follow.Target = playerObject.transform;
-        follow.SnapImmediately();
+        cameraFollow = Camera.main.gameObject.AddComponent<SnowfallCameraFollow>();
+        cameraFollow.Target = playerObject.transform;
+        cameraFollow.SnapImmediately();
     }
 
     private GameObject CreatePlayerPart(Transform parent, PrimitiveType type, string objectName,
@@ -437,15 +438,27 @@ public sealed class SnowfallBootstrap : MonoBehaviour
         mobileControls = joystick.AddComponent<SnowfallMobileControls>();
         mobileControls.Handle = knob.GetComponent<RectTransform>();
 
+        GameObject lookArea = CreatePanel("Camera Look Area", hudPanel.transform, new Color(0f, 0f, 0f, 0f));
+        RectTransform lookRect = lookArea.GetComponent<RectTransform>();
+        lookRect.anchorMin = new Vector2(0.5f, 0f);
+        lookRect.anchorMax = Vector2.one;
+        lookRect.offsetMin = Vector2.zero;
+        lookRect.offsetMax = Vector2.zero;
+        Image lookImage = lookArea.GetComponent<Image>();
+        lookImage.color = new Color(0f, 0f, 0f, 0.001f);
+        lookImage.raycastTarget = true;
+        SnowfallCameraTouchLook touchLook = lookArea.AddComponent<SnowfallCameraTouchLook>();
+        touchLook.TargetCamera = cameraFollow;
+
         Button jumpButton = CreateButton(hudPanel.transform, "ПРЫЖОК",
             new Vector2(1f, 0f), new Vector2(175f, 145f), new Vector2(-190f, 150f));
         jumpButton.onClick.AddListener(() => player.Jump());
         hintText = CreateLabel(hudPanel.transform, "Найди хижину у леса", 26,
             Color.white, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f),
             new Vector2(0f, -42f), new Vector2(760f, 70f), FontStyle.Bold);
-        CreateLabel(hudPanel.transform, "ДЖОЙСТИК — ДВИЖЕНИЕ", 18,
+        CreateLabel(hudPanel.transform, "СЛЕВА — ДВИЖЕНИЕ • СПРАВА — ОБЗОР", 18,
             new Color(0.86f, 0.94f, 1f, 0.85f), TextAnchor.MiddleLeft,
-            Vector2.zero, new Vector2(45f, 24f), new Vector2(340f, 42f), FontStyle.Normal);
+            Vector2.zero, new Vector2(45f, 24f), new Vector2(520f, 42f), FontStyle.Normal);
         hintText.text = "Собери 5 ледяных кристаллов";
         compassText = CreateLabel(hudPanel.transform, "КОМПАС", 23,
             new Color(0.86f, 0.96f, 1f), TextAnchor.MiddleCenter,
