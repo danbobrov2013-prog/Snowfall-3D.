@@ -22,6 +22,18 @@ public sealed class SnowfallBootstrap : MonoBehaviour
     private GameObject pausePanel;
     private Text soundButtonText;
     private Text qualityButtonText;
+    private Text compassText;
+    private Text crystalCountText;
+    private Text sprintButtonText;
+    private bool sprintEnabled;
+    private readonly Vector3[] crystalLocations =
+    {
+        new Vector3(-19f, 1.1f, -9f),
+        new Vector3(-31f, 1.1f, 15f),
+        new Vector3(4f, 1.1f, 29f),
+        new Vector3(31f, 1.1f, 2f),
+        new Vector3(22f, 1.1f, -24f)
+    };
 
     private void Awake()
     {
@@ -53,7 +65,10 @@ public sealed class SnowfallBootstrap : MonoBehaviour
         }
 
         if (gameStarted && !isPaused && snowfall != null && player != null)
+        {
             snowfall.transform.position = player.transform.position + Vector3.up * 13f;
+            UpdateCompass();
+        }
     }
 
     private void CreateMaterials()
@@ -432,6 +447,17 @@ public sealed class SnowfallBootstrap : MonoBehaviour
             new Color(0.86f, 0.94f, 1f, 0.85f), TextAnchor.MiddleLeft,
             Vector2.zero, new Vector2(45f, 24f), new Vector2(340f, 42f), FontStyle.Normal);
         hintText.text = "Собери 5 ледяных кристаллов";
+        compassText = CreateLabel(hudPanel.transform, "КОМПАС", 23,
+            new Color(0.86f, 0.96f, 1f), TextAnchor.MiddleCenter,
+            new Vector2(0.5f, 1f), new Vector2(0f, -112f), new Vector2(620f, 58f), FontStyle.Bold);
+        crystalCountText = CreateLabel(hudPanel.transform, "КРИСТАЛЛЫ 0/5", 23,
+            Color.white, TextAnchor.MiddleLeft, new Vector2(0f, 1f),
+            new Vector2(45f, -75f), new Vector2(420f, 58f), FontStyle.Bold);
+        Button sprintButton = CreateButton(hudPanel.transform, "БЕГ: ВЫКЛ",
+            new Vector2(1f, 0f), new Vector2(190f, 88f), new Vector2(-190f, 315f));
+        sprintButtonText = sprintButton.GetComponentInChildren<Text>();
+        sprintButton.onClick.AddListener(ToggleSprint);
+
         Button pauseButton = CreateButton(hudPanel.transform, "ПАУЗА",
             new Vector2(1f, 1f), new Vector2(190f, 82f), new Vector2(-135f, -85f));
         pauseButton.onClick.AddListener(PauseGame);
@@ -471,6 +497,7 @@ public sealed class SnowfallBootstrap : MonoBehaviour
     private void UpdateQuestLabel()
     {
         if (hintText == null) return;
+        if (crystalCountText != null) crystalCountText.text = "КРИСТАЛЛЫ " + crystalsFound + "/" + CrystalsRequired;
         if (crystalsFound >= CrystalsRequired)
             hintText.text = "Кристаллы собраны! Хижина снова светится";
         else if (crystalsFound == 0)
@@ -484,6 +511,45 @@ public sealed class SnowfallBootstrap : MonoBehaviour
         if (crystalsFound < CrystalsRequired || cabinLight == null) return;
         cabinLight.intensity = 5.5f;
         cabinLight.range = 17f;
+    }
+
+    private void ToggleSprint()
+    {
+        sprintEnabled = !sprintEnabled;
+        if (player != null) player.SetSprinting(sprintEnabled);
+        if (sprintButtonText != null) sprintButtonText.text = sprintEnabled ? "БЕГ: ВКЛ" : "БЕГ: ВЫКЛ";
+    }
+
+    private void UpdateCompass()
+    {
+        if (compassText == null || player == null) return;
+        int nearestId = -1;
+        float nearestDistance = float.MaxValue;
+        for (int i = 0; i < crystalLocations.Length; i++)
+        {
+            if (SnowfallProgress.IsCrystalCollected(i)) continue;
+            float distance = Vector3.Distance(player.transform.position, crystalLocations[i]);
+            if (distance < nearestDistance)
+            {
+                nearestDistance = distance;
+                nearestId = i;
+            }
+        }
+
+        if (nearestId < 0)
+        {
+            compassText.text = "✦ ВСЕ КРИСТАЛЛЫ НАЙДЕНЫ ✦";
+            return;
+        }
+
+        Vector3 direction = crystalLocations[nearestId] - player.transform.position;
+        direction.y = 0f;
+        float angle = Vector3.SignedAngle(player.transform.forward, direction.normalized, Vector3.up);
+        string arrow = Mathf.Abs(angle) < 22f ? "↑" : (angle > 0f ? "↗" : "↖");
+        if (angle > 55f) arrow = "→";
+        if (angle < -55f) arrow = "←";
+        if (angle > 135f || angle < -135f) arrow = "↓";
+        compassText.text = "БЛИЖАЙШИЙ КРИСТАЛЛ  " + arrow + "  " + Mathf.RoundToInt(nearestDistance) + " м";
     }
 
     private void PauseGame()
