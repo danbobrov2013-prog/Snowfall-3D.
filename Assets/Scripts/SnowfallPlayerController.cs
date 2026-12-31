@@ -33,6 +33,10 @@ public sealed class SnowfallPlayerController : MonoBehaviour
     private void Update()
     {
         if (!canMove || character == null) return;
+
+        // The joystick is created after the player during bootstrap, so acquire it lazily.
+        if (mobileControls == null) mobileControls = FindObjectOfType<SnowfallMobileControls>();
+
         Vector2 input = Vector2.zero;
         if (mobileControls != null) input += mobileControls.Value;
         input.x += Input.GetAxisRaw("Horizontal");
@@ -42,14 +46,18 @@ public sealed class SnowfallPlayerController : MonoBehaviour
         Transform cameraTransform = Camera.main != null ? Camera.main.transform : transform;
         Vector3 forward = cameraTransform.forward;
         Vector3 right = cameraTransform.right;
-        forward.y = 0f; right.y = 0f;
-        forward.Normalize(); right.Normalize();
+        forward.y = 0f;
+        right.y = 0f;
+        forward.Normalize();
+        right.Normalize();
+
         Vector3 direction = forward * input.y + right * input.x;
         if (direction.sqrMagnitude > 1f) direction.Normalize();
 
         if (character.isGrounded && verticalSpeed < 0f) verticalSpeed = -1.8f;
         if ((jumpRequested || Input.GetKeyDown(KeyCode.Space)) && character.isGrounded)
             verticalSpeed = Mathf.Sqrt(jumpHeight * -2f * Physics.gravity.y);
+
         jumpRequested = false;
         verticalSpeed += Physics.gravity.y * Time.deltaTime;
         character.Move((direction * moveSpeed + Vector3.up * verticalSpeed) * Time.deltaTime);
