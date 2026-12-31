@@ -38,7 +38,7 @@ public static class SnowfallProjectSetup
 
         PlayerSettings.productName = "Snowfall 3D";
         PlayerSettings.companyName = "Snowfall Studio";
-        PlayerSettings.defaultScreenOrientation = UIOrientation.LandscapeLeft;
+        PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
         PlayerSettings.allowedAutorotateToPortrait = false;
         PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
         PlayerSettings.allowedAutorotateToLandscapeLeft = true;
