@@ -1,4 +1,4 @@
-name: Godot project check
+name: Godot project check and Android APK
 
 on:
   push:
@@ -21,3 +21,23 @@ jobs:
         run: godot --headless --editor --path . --quit
       - name: Run project briefly
         run: timeout 15s godot --headless --path . --quit-after 5
+
+  build-android:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3.0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Build Android APK
+        run: |
+          mkdir -p build
+          godot --headless --path . --export-debug "Android" build/Snowfall3D.apk
+          test -s build/Snowfall3D.apk
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Snowfall3D-Android-APK
+          path: build/Snowfall3D.apk
+          if-no-files-found: error
+          retention-days: 14
