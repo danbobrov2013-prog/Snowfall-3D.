@@ -8,6 +8,12 @@ public sealed class SnowfallCollectible : MonoBehaviour
     [SerializeField] private float bobSpeed = 2.3f;
 
     private Vector3 startPosition;
+    private int crystalId;
+
+    public void Initialize(int id)
+    {
+        crystalId = id;
+    }
 
     private void Start()
     {
@@ -28,7 +34,7 @@ public sealed class SnowfallCollectible : MonoBehaviour
         if (player == null) player = other.GetComponentInParent<SnowfallPlayerController>();
         if (player == null || SnowfallBootstrap.Instance == null) return;
 
-        SnowfallBootstrap.Instance.CollectCrystal();
+        SnowfallBootstrap.Instance.CollectCrystal(crystalId);
         Destroy(gameObject);
     }
 }
