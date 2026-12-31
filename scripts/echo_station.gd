@@ -44,6 +44,7 @@ var echo_ring: MeshInstance3D
 var echo_ring_timer := 0.0
 var drone_hit_cooldown := 0.0
 var elapsed_time := 0.0
+var message_timer := 0.0
 
 var hud_label: Label
 var objective_label: Label
@@ -80,6 +81,9 @@ func _process(delta: float) -> void:
 		return
 
 	elapsed_time += delta
+	message_timer = maxf(0.0, message_timer - delta)
+	if message_timer <= 0.0 and message_label.visible:
+		message_label.visible = false
 	echo_cooldown = maxf(0.0, echo_cooldown - delta)
 	drone_hit_cooldown = maxf(0.0, drone_hit_cooldown - delta)
 
@@ -263,7 +267,7 @@ func _build_player() -> void:
 	player.add_child(collider)
 
 	camera = Camera3D.new()
-	camera.position = Vector3(0, 1.52, 0)
+	camera.position = Vector3(0, 0.64, 0)
 	camera.current = true
 	camera.fov = 78.0
 	player.add_child(camera)
@@ -475,7 +479,10 @@ func _reset_world() -> void:
 	echo_cooldown = 0.0
 	drone_hit_cooldown = 0.0
 	elapsed_time = 0.0
+	message_timer = 0.0
 	_set_echo_visibility(false)
+	for i in range(drones.size()):
+		drones[i].position = Vector3(0, 1.75, drone_z[i])
 	for i in range(doors.size()):
 		doors[i].collision_layer = 1
 		doors[i].visible = true
@@ -581,6 +588,8 @@ func _begin_terminal(index: int) -> void:
 	active_terminal_index = index
 	entered_sequence.clear()
 	game_state = "puzzle"
+	message_label.visible = false
+	message_timer = 0.0
 	puzzle_label.text = "СЕКТОР %02d • РЕЗОНАНСНЫЙ КОД" % (index + 1)
 	puzzle_progress.text = "_   _   _"
 	puzzle_overlay.visible = true
@@ -730,10 +739,7 @@ func _update_hud() -> void:
 func _set_message(text_value: String, duration: float = 1.8) -> void:
 	message_label.text = text_value
 	message_label.visible = true
-	get_tree().create_timer(duration).timeout.connect(func():
-		if game_state == "playing" and not puzzle_overlay.visible:
-			message_label.visible = false
-	)
+	message_timer = maxf(0.0, duration)
 
 
 func _format_code(code: Array) -> String:
