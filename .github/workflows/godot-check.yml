@@ -1,4 +1,4 @@
-name: Godot 4.8 project check and Android APK
+name: Echo Station 13 — Godot 4.8 and Android APK
 
 on:
   push:
@@ -21,6 +21,9 @@ jobs:
         run: godot --headless --editor --path . --quit
       - name: Run project briefly
         run: timeout 20s godot --headless --path . --quit-after 5
+
+      - name: Run Echo Station 13 gameplay smoke test
+        run: timeout 30s godot --headless --path . --script res://tests/echo_station_smoke.gd
 
   build-android:
     runs-on: ubuntu-24.04
@@ -69,13 +72,13 @@ jobs:
 
       - name: Build Android APK
         run: |
-          godot --headless --path . --export-debug "Android" build/Snowfall3D.apk
-          test -s build/Snowfall3D.apk
+          godot --headless --path . --export-debug "Echo Station 13" build/EchoStation13.apk
+          test -s build/EchoStation13.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Snowfall3D-Android-APK
-          path: build/Snowfall3D.apk
+          name: EchoStation13-Android-APK
+          path: build/EchoStation13.apk
           if-no-files-found: error
           retention-days: 14
