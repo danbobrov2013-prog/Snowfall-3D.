@@ -96,6 +96,7 @@ func _run_tests() -> void:
 
 	game.free()
 	await process_frame
+	RenderingServer.force_sync()
 	await process_frame
 	print("ECHO_STATION_SMOKE_OK")
 	quit(0)
