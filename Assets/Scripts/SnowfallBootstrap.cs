@@ -39,6 +39,8 @@ public sealed class SnowfallBootstrap : MonoBehaviour
     private Text crystalCountText;
     private Text snowflakeCountText;
     private Text sprintButtonText;
+    private Text staminaText;
+    private float staminaHudTimer;
     private bool sprintEnabled;
     private readonly Vector3[] crystalLocations =
     {
@@ -91,6 +93,7 @@ public sealed class SnowfallBootstrap : MonoBehaviour
         {
             snowfall.transform.position = player.transform.position + Vector3.up * 13f;
             UpdateCompass();
+            UpdateStaminaHud();
 
             if (weatherText != null && weatherController != null)
             {
@@ -639,6 +642,9 @@ public sealed class SnowfallBootstrap : MonoBehaviour
             new Vector2(1f, 0f), new Vector2(190f, 88f), new Vector2(-190f, 315f));
         sprintButtonText = sprintButton.GetComponentInChildren<Text>();
         sprintButton.onClick.AddListener(ToggleSprint);
+        staminaText = CreateLabel(hudPanel.transform, "ВЫНОСЛИВОСТЬ 100%", 19,
+            new Color(0.72f, 0.92f, 1f), TextAnchor.MiddleRight,
+            new Vector2(1f, 0f), new Vector2(-390f, 335f), new Vector2(390f, 48f), FontStyle.Bold);
 
         cabinActionButton = CreateButton(hudPanel.transform, "ОТКРЫТЬ ДВЕРЬ",
             new Vector2(1f, 1f), new Vector2(270f, 86f), new Vector2(-175f, -245f));
@@ -773,6 +779,25 @@ public sealed class SnowfallBootstrap : MonoBehaviour
         sprintEnabled = !sprintEnabled;
         if (player != null) player.SetSprinting(sprintEnabled);
         if (sprintButtonText != null) sprintButtonText.text = sprintEnabled ? "БЕГ: ВКЛ" : "БЕГ: ВЫКЛ";
+    }
+
+    private void UpdateStaminaHud()
+    {
+        if (staminaText == null || player == null) return;
+        staminaHudTimer -= Time.deltaTime;
+        if (staminaHudTimer > 0f) return;
+        staminaHudTimer = 0.12f;
+        int percent = Mathf.RoundToInt(player.StaminaNormalized * 100f);
+        staminaText.text = "ВЫНОСЛИВОСТЬ " + percent + "%";
+        staminaText.color = percent < 25
+            ? new Color(1f, 0.58f, 0.48f)
+            : new Color(0.72f, 0.92f, 1f);
+        if (percent <= 1 && sprintEnabled)
+        {
+            sprintEnabled = false;
+            if (sprintButtonText != null) sprintButtonText.text = "БЕГ: ВЫКЛ";
+            player.SetSprinting(false);
+        }
     }
 
     private void UpdateCompass()
