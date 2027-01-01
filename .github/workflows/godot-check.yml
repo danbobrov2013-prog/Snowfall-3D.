@@ -1,4 +1,4 @@
-name: Echo Station 13 — Godot 4.8 and Android APK
+name: STRIKE X — Godot 4.8 and Android APK
 
 on:
   push:
@@ -21,9 +21,8 @@ jobs:
         run: godot --headless --editor --path . --quit
       - name: Run project briefly
         run: timeout 20s godot --headless --path . --quit-after 5
-
-      - name: Run Echo Station 13 gameplay smoke test
-        run: timeout 30s godot --headless --path . --script res://tests/echo_station_smoke.gd
+      - name: Run STRIKE X gameplay smoke test
+        run: timeout 30s godot --headless --path . --script res://tests/strike_x_smoke.gd
 
   build-android:
     runs-on: ubuntu-24.04
@@ -33,30 +32,24 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - name: Install Android SDK components
         shell: bash
         run: |
           set -euxo pipefail
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          ls -la "$ANDROID_HOME"
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -path '*/bin/sdkmanager' | sort -V | tail -n 1)"
           test -n "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses || true
           "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-
       - name: Setup Godot 4.8
         uses: chickensoft-games/setup-godot@v2
         with:
           version: 4.8.0
           use-dotnet: false
-
       - name: Install Godot 4.8 export templates
         run: |
           set -euxo pipefail
@@ -64,21 +57,18 @@ jobs:
           curl -L --fail --retry 3 "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz" -o /tmp/godot-templates.tpz
           unzip -o /tmp/godot-templates.tpz -d /tmp/godot-templates
           cp /tmp/godot-templates/templates/* "$HOME/.local/share/godot/export_templates/4.8.stable/"
-
       - name: Prepare Android debug signing
         run: |
           mkdir -p "$HOME/.android" build
           keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-
       - name: Build Android APK
         run: |
-          godot --headless --path . --export-debug "Echo Station 13" build/EchoStation13.apk
-          test -s build/EchoStation13.apk
-
+          godot --headless --path . --export-debug "STRIKE X" build/STRIKEX.apk
+          test -s build/STRIKEX.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: EchoStation13-Android-APK
-          path: build/EchoStation13.apk
+          name: STRIKEX-Android-APK
+          path: build/STRIKEX.apk
           if-no-files-found: error
           retention-days: 14
