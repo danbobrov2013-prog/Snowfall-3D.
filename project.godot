@@ -1,17 +1,20 @@
-; ECHO: Station 13 — Godot 4.8
+; STRIKE X — Godot 4.8 mobile arena prototype
 config_version=5
 
 [application]
-config/name="ЭХО: Станция 13"
+config/name="STRIKE X"
 run/main_scene="res://Main.tscn"
-config/icon="res://assets/echo_icon.svg"
+config/icon="res://assets/strike_x_icon.svg"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 
 [display]
 window/size/viewport_width=1280
 window/size/viewport_height=720
-window/handheld/orientation=4
+window/handheld/orientation=0
 window/stretch/mode="canvas_items"
+
+[physics]
+3d/default_gravity=18.0
 
 [rendering]
 renderer/rendering_method="gl_compatibility"
