@@ -1,69 +1,81 @@
-# ЭХО: Станция 13
+# STRIKE X
 
-**Атмосферная 3D-головоломка от первого лица.** Ты просыпаешься на заброшенной подземной станции глубоко под землёй. Центральный лифт заблокирован. Тебе нужно восстановить три сектора и вернуть связь.
+**STRIKE X** is an original first-person 3D arena game prototype for Android, built with Godot 4.8 and GDScript. The first playable slice focuses on movement, parkour-style dashes, beacon control, and direct-IP multiplayer.
 
-## Игровая идея
+## Current build
 
-Единственный инструмент — резонансный сканер **ЭХО**. Нажми импульс, чтобы на несколько секунд увидеть скрытую последовательность символов. Запомни её, подойди к терминалу и повтори комбинацию. Каждый правильный код открывает следующую гермодверь.
+- First-person camera with mouse and touch look.
+- Android movement pad, jump, dash, and pause controls.
+- Compact sci-fi arena built from procedural 3D geometry.
+- Beacon-control objective and score loop.
+- Solo training mode with three moving practice runners.
+- Direct-IP ENet multiplayer prototype: host or join a room, up to 8 peers, replicated player positions, and server-owned beacon scoring.
+- GL Compatibility renderer for broad Android device support.
+- No external art packs or paid plugins required.
 
-Остерегайся патрульных ремонтных дронов. При контакте сигнал теряет целостность, а игрок возвращается к последней контрольной точке. Три столкновения завершают попытку.
-
-## Новое обновление
-
-- **Три фрагмента памяти** спрятаны в разных секторах. Импульс ЭХО проявляет их, а кнопка взаимодействия считывает найденный архив.
-- **Секретная концовка** открывается, если собрать все три фрагмента до центрального лифта.
-- **Реакторное ядро** — отдельная финальная зона за лифтом с новыми колоннами, трубами, аварийным светом и ареной.
-- **Страж 13** — босс с тремя слоями брони. Импульс ЭХО временно открывает ядро; подойди и нажми взаимодействие, пока защита отключена.
-- **Энерговолна** — босс заряжает атаку с предупреждением. Отбегай от него, иначе потеряешь целостность сигнала.
-- После победы активируй консоль реактора. Только это завершает миссию; собранный архив меняет концовку.
-- **Фонарь исследователя** освещает тёмные коридоры. На Android — отдельная кнопка, на ПК — клавиша F.
-- Добавлена фирменная иконка ЭХО: неоновое кольцо, три символа и дверь 13.
-
-## Цель
-
-1. Исследуй три сектора станции.
-2. Нажми **ЭХО**, чтобы проявить код терминала.
-3. Подойди к терминалу и нажми **ВЗАИМОДЕЙСТВИЕ**.
-4. Повтори последовательность из трёх символов.
-5. Открой все три сектора и войди в лифт.
-6. В реакторном зале уклоняйся от энерговолн Стража 13.
-7. Используй ЭХО, чтобы открыть ядро босса, и нанеси три удара.
-8. Доберись до консоли и останови реактор.
-
-## Управление
+## Controls
 
 ### Android
-- Левая сторона экрана — перемещение.
-- Свайп по правой стороне — поворот камеры.
-- Кнопка **ЭХО** — импульс сканера.
-- Кнопка **E • ВЗАИМОД.** — использовать терминал или лифт.
-- В окне загадки нажимай **△**, **○**, **□** в нужном порядке.
-- Кнопка **Ⅱ** — пауза.
 
-### Клавиатура
-- **WASD / стрелки** — движение.
-- **Мышь** — обзор.
-- **Shift** — ускорение.
-- **Q** — импульс ЭХО.
-- **E** — взаимодействие.
-- **1 / 2 / 3** — символы в загадке.
-- **Esc** — пауза.
-- В реакторном зале **Q** открывает ядро Стража, **E** наносит удар или активирует финальную консоль.
+- Left side: move.
+- Swipe on the right side: look around.
+- JUMP: jump.
+- DASH: short directional burst.
+- PAUSE: pause or resume.
+- Stay inside the central beacon ring to earn points.
 
-## Сборка Android APK
+### Desktop
 
-Проект использует **Godot 4.8** и GL Compatibility. GitHub Actions автоматически проверяет проект, запускает gameplay smoke-test и экспортирует Android APK.
+- WASD / Arrow keys: move.
+- Mouse: look.
+- Space: jump.
+- Shift: sprint.
+- Esc: pause.
+- Click once to capture the mouse.
 
-1. Открой вкладку **Actions**.
-2. Выбери последний успешный запуск **Echo Station 13 — Godot 4.8 and Android APK**.
-3. Найди артефакт **EchoStation13-Android-APK** и скачай архив.
-4. Распакуй архив — внутри находится `EchoStation13.apk`.
+## Game modes
 
-## Технологии
+### Solo Training
 
-- Godot 4.8 / GDScript
-- Процедурная 3D-геометрия и освещение
-- GL Compatibility renderer
-- Android ARM64 + ARMv7
+Launches the arena with three moving practice runners. Capture the central beacon to increase your score.
 
-Внешние ассеты и платные плагины не нужны.
+### Online Room
+
+1. One player selects HOST ROOM. The game listens on UDP port 7777.
+2. Other players enter the host's IP address and select JOIN ROOM.
+3. For devices on the same Wi-Fi, use the host device's local network IP.
+4. For connections over the public internet, the host network must allow/forward UDP port 7777. This prototype uses direct IP and does not include a matchmaking or relay service.
+
+The host simulates beacon scoring and distributes player positions and scores. Keep the game version the same on all devices.
+
+## Android APK
+
+GitHub Actions validates the project, runs a headless gameplay smoke test, and exports a debug APK on pushes to main.
+
+1. Open the repository's Actions tab.
+2. Open the latest STRIKE X — Godot 4.8 and Android APK run.
+3. Download the STRIKEX-Android-APK artifact.
+4. Extract the archive and install STRIKEX.apk on an Android device.
+
+The workflow uses Godot 4.8 export templates and Android SDK build tools. A successful workflow run is the authoritative APK build check.
+
+## Local development
+
+- Godot 4.8.0.
+- Renderer: GL Compatibility.
+- Main scene: Main.tscn.
+- Gameplay: scripts/strike_x.gd.
+- Smoke test: tests/strike_x_smoke.gd.
+
+Open the repository folder in Godot 4.8 and run the project. To export locally, install the matching Godot Android export templates and configure the Android SDK in Editor Settings.
+
+## Repository layout
+
+    STRIKE_X/
+    ├── assets/strike_x_icon.svg
+    ├── scripts/strike_x.gd
+    ├── tests/strike_x_smoke.gd
+    ├── Main.tscn
+    ├── project.godot
+    ├── export_presets.cfg
+    └── .github/workflows/godot-check.yml
