@@ -1,48 +1,64 @@
-# ЭХО: Станция 13 — концепция и дизайн
+# STRIKE X — game design
 
-## Концепция
-«ЭХО: Станция 13» — самостоятельная атмосферная 3D-головоломка от первого лица. Игрок просыпается в изолированном подземном научном комплексе, где аварийная система погасила свет и заперла центральный лифт. Единственный рабочий инструмент — резонансный сканер: звуковой импульс на несколько секунд подсвечивает скрытые подсказки и элементы станции.
+## Product direction
 
-Это новая игра с отдельной сценой, новым игровым циклом и новым визуальным стилем. Процедурный снеговик, снежная локация, подарки и старый игровой цикл не используются.
+STRIKE X is an original mobile-first first-person arena game. The initial loop is objective control: move through a compact sci-fi arena, use jumps and short dashes to rotate between lanes, and hold the central beacon to earn points.
 
-## Основной игровой цикл
-1. Исследовать три сектора станции.
-2. Использовать импульс ЭХО, чтобы увидеть короткую последовательность из трёх символов на стене сектора.
-3. Дойти до терминала и повторить комбинацию символов.
-4. После правильного кода открыть гермодверь следующего сектора.
-5. Не попадаться патрульным ремонтным дронам; столкновения сбрасывают игрока к контрольной точке и уменьшают целостность сигнала.
-6. После трёх терминалов открыть центральный лифт и выйти из станции.
+The project uses its own name, scene design, procedural environment, icon and UI. It does not reuse another game's maps, models, interface or branding.
 
-## Пространство и загадки
-- Одна связная подземная станция с тремя последовательными секторами и центральным выходом.
-- Каждый сектор имеет собственный цвет подсветки, терминал, кодовую панель и контрольную точку.
-- Комбинации не случайные, чтобы прохождение было честным и проверяемым.
-- Подсказка не видна постоянно: импульс ЭХО открывает её на короткое время.
-- Неправильная комбинация сбрасывает текущий ввод, но не ломает прохождение.
+## Modes
 
-## Управление
-- ПК: WASD/стрелки — движение; мышь — обзор; Shift — ускорение; Q — импульс ЭХО; E — взаимодействие; 1/2/3 — символы; Esc — пауза.
-- Android: левая сторона экрана — движение; правая сторона — обзор; крупные кнопки ЭХО, ВЗАИМОДЕЙСТВИЕ и символов — действия.
-- Игра работает в горизонтальной ориентации.
+- Solo Training: a self-contained practice match with three moving runner dummies and local beacon scoring.
+- Online Room: direct-IP ENet host/join for up to eight peers. The host owns beacon scoring and distributes player transforms and scoreboard updates.
+- Public matchmaking, relay infrastructure and persistent accounts are not part of this prototype.
 
-## Состояния игры
-- `menu`: стартовый экран.
-- `playing`: исследование.
-- `puzzle`: ввод последовательности терминала.
-- `paused`: остановленная симуляция.
-- `won`: все сектора открыты и игрок достиг лифта.
-- `lost`: исчерпана целостность сигнала; доступен рестарт.
+## Core loop
 
-## Атмосфера и визуальный стиль
-- Процедурная 3D-геометрия: металлические панели, кабели, трубы, терминалы, гермодвери и световые полосы.
-- Холодная тёмная палитра, циановые, фиолетовые и янтарные акценты.
-- Объёмный туман, контрастные источники света, короткий эффект расширяющегося кольца при импульсе.
-- Ремонтные дроны — абстрактные светящиеся сферы с сенсором, без графического насилия.
-- Никаких внешних ассетов, платных библиотек или сетевых сервисов.
+1. Spawn at the edge of the arena.
+2. Navigate cover lanes using movement, sprint, jump and dash.
+3. Enter the central beacon radius.
+4. Hold the zone to score.
+5. In online sessions, contest the zone with other players.
 
-## Технические ограничения
-- Godot 4.8, GDScript, GL Compatibility.
-- Android ARM64 и ARMv7 через существующий GitHub Actions workflow.
-- Все игровые объекты и эффекты генерируются в проекте.
-- Сборка должна проходить headless-импорт, короткий запуск, gameplay smoke-test и Android export.
-- Основная ветка `main` остаётся неизменной до проверки Pull Request.
+## Controls
+
+### Android
+- Left side of the screen: movement pad.
+- Swipe on the right side: first-person look.
+- JUMP: jump.
+- DASH: short directional movement burst.
+- PAUSE: pause/resume.
+
+### Desktop
+- WASD or arrow keys: move.
+- Mouse: look.
+- Space: jump.
+- Shift: sprint.
+- Esc: pause.
+
+## Visual direction
+
+- Dark navy industrial arena with cool cyan highlights.
+- Procedural geometry for floor, walls, cover blocks and central beacon.
+- Compact HUD with objective and score.
+- Readable silhouettes for practice runners and remote players.
+- GL Compatibility renderer for Android portability.
+
+## Architecture
+
+- Main.tscn: entry scene.
+- scripts/strike_x.gd: arena, player, HUD, input and ENet session prototype.
+- tests/strike_x_smoke.gd: headless gameplay smoke test.
+- export_presets.cfg: Android ARMv7 and ARM64 export.
+- .github/workflows/godot-check.yml: validation and APK artifact workflow.
+
+## Acceptance criteria for the first slice
+
+- Project imports and starts in Godot 4.8 headless mode.
+- Main menu exposes Solo Training, Host Room and Join Room.
+- Player movement, jump, dash and camera look work.
+- Beacon scoring works in solo.
+- Host/join uses UDP port 7777 and synchronizes remote player transforms.
+- Server distributes beacon scores.
+- Smoke test passes.
+- Android debug APK is exported by GitHub Actions.
