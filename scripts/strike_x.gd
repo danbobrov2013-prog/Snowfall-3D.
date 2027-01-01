@@ -43,6 +43,7 @@ var move_touch_origin := Vector2.ZERO
 var look_previous := Vector2.ZERO
 var dash_timer := 0.0
 var dash_cooldown := 0.0
+var dash_direction := Vector3.ZERO
 var status_timer := 0.0
 var gravity := GRAVITY
 var network_status := "OFFLINE"
@@ -105,10 +106,11 @@ func _physics_process(delta: float) -> void:
     var speed := SPRINT_SPEED if Input.is_key_pressed(KEY_SHIFT) else PLAYER_SPEED
 
     if dash_timer > 0.0:
-        speed = 14.0
-
-    player.velocity.x = movement.x * speed
-    player.velocity.z = movement.z * speed
+        player.velocity.x = dash_direction.x * 14.0
+        player.velocity.z = dash_direction.z * 14.0
+    else:
+        player.velocity.x = movement.x * speed
+        player.velocity.z = movement.z * speed
 
     if not player.is_on_floor():
         player.velocity.y -= gravity * delta
@@ -238,8 +240,7 @@ func _build_beacon() -> void:
     objective_ring.mesh = ring_mesh
     objective_ring.material_override = _material(Color("#21d6d0"), true)
     objective_ring.position.y = 0.2
-    objective_ring.rotation.x = PI * 0.5
-    beacon.add_child(objective_ring)
+        beacon.add_child(objective_ring)
 
     objective_core = MeshInstance3D.new()
     var core_mesh := CylinderMesh.new()
@@ -623,8 +624,10 @@ func _host_room() -> void:
         return
 
     multiplayer.multiplayer_peer = peer
-    multiplayer.peer_connected.connect(_on_peer_connected)
-    multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+    if not multiplayer.peer_connected.is_connected(_on_peer_connected):
+        multiplayer.peer_connected.connect(_on_peer_connected)
+    if not multiplayer.peer_disconnected.is_connected(_on_peer_disconnected):
+        multiplayer.peer_disconnected.connect(_on_peer_disconnected)
     game_mode = "online"
     is_network_session = true
     is_server_session = true
@@ -650,9 +653,12 @@ func _join_room() -> void:
         return
 
     multiplayer.multiplayer_peer = peer
-    multiplayer.connected_to_server.connect(_on_connected_to_server)
-    multiplayer.connection_failed.connect(_on_connection_failed)
-    multiplayer.server_disconnected.connect(_on_server_disconnected)
+    if not multiplayer.connected_to_server.is_connected(_on_connected_to_server):
+        multiplayer.connected_to_server.connect(_on_connected_to_server)
+    if not multiplayer.connection_failed.is_connected(_on_connection_failed):
+        multiplayer.connection_failed.connect(_on_connection_failed)
+    if not multiplayer.server_disconnected.is_connected(_on_server_disconnected):
+        multiplayer.server_disconnected.connect(_on_server_disconnected)
     menu_status_label.text = "CONNECTING TO %s:%d ..." % [address, PORT]
 
 
@@ -668,13 +674,16 @@ func _on_connected_to_server() -> void:
 
 func _on_connection_failed() -> void:
     network_status = "CONNECTION FAILED"
-    _return_to_menu()
+    _disconnect_network()
+    _show_menu()
+    menu_status_label.text = network_status
 
 
 func _on_server_disconnected() -> void:
     network_status = "SERVER DISCONNECTED"
     _disconnect_network()
-    _return_to_menu()
+    _show_menu()
+    menu_status_label.text = network_status
 
 
 func _on_peer_connected(peer_id: int) -> void:
@@ -687,7 +696,7 @@ func _on_peer_connected(peer_id: int) -> void:
         if int(existing_id) == peer_id:
             continue
         _net_receive_player.rpc_id(peer_id, int(existing_id), player_positions[existing_id], 0.0)
-    _net_receive_score.rpc(0, peer_id)
+    _net_receive_score.rpc(peer_id, 0)
 
 
 func _on_peer_disconnected(peer_id: int) -> void:
@@ -774,6 +783,10 @@ func _jump() -> void:
 func _dash() -> void:
     if game_state != "playing" or dash_cooldown > 0.0:
         return
+    var direction := Vector3(touch_move.x, 0.0, touch_move.y).rotated(Vector3.UP, yaw)
+    if direction.length_squared() < 0.01:
+        direction = -player.global_transform.basis.z
+    dash_direction = direction.normalized()
     dash_timer = 0.22
     dash_cooldown = 1.25
 
@@ -922,7 +935,7 @@ func _update_hud() -> void:
         for peer_key in player_scores.keys():
             rows.append("P%d  %d" % [int(peer_key), int(player_scores[peer_key])])
         rows.sort()
-        score_label.text = "   ".join(rows)
+        score_label.text = PackedStringArray(rows).join("   ")
     var distance := Vector2(
         player.global_position.x - BEACON_POSITION.x,
         player.global_position.z - BEACON_POSITION.z
