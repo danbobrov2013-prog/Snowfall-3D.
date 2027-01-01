@@ -240,7 +240,7 @@ func _build_beacon() -> void:
     objective_ring.mesh = ring_mesh
     objective_ring.material_override = _material(Color("#21d6d0"), true)
     objective_ring.position.y = 0.2
-        beacon.add_child(objective_ring)
+    beacon.add_child(objective_ring)
 
     objective_core = MeshInstance3D.new()
     var core_mesh := CylinderMesh.new()
