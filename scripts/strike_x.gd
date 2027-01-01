@@ -935,7 +935,7 @@ func _update_hud() -> void:
         for peer_key in player_scores.keys():
             rows.append("P%d  %d" % [int(peer_key), int(player_scores[peer_key])])
         rows.sort()
-        score_label.text = PackedStringArray(rows).join("   ")
+        score_label.text = "   ".join(PackedStringArray(rows))
     var distance := Vector2(
         player.global_position.x - BEACON_POSITION.x,
         player.global_position.z - BEACON_POSITION.z
